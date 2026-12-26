@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="سوّ باركود">
+<meta name="theme-color" content="#F7F8FB">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<title>سوّ باركود</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F7F8FB; color: #14213D; -webkit-text-size-adjust: 100%;
+         font-family: -apple-system, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", Tahoma, sans-serif; }
+  [hidden] { display: none !important; }
+  main { max-width: 560px; margin: 0 auto; padding: calc(22px + env(safe-area-inset-top)) 18px calc(36px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 30px; margin: 4px 0 2px; text-align: center; }
+  .lead { text-align: center; color: #5B6476; margin: 0 0 22px; font-size: 16px; }
+  .card { background: #fff; border-radius: 18px; padding: 18px; box-shadow: 0 1px 3px rgba(20, 33, 61, .08); margin-bottom: 16px; }
+  label { display: block; font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+  input[type=text] { width: 100%; font: inherit; font-size: 19px; padding: 13px 14px; border: 1.5px solid #D5DBE6; border-radius: 13px;
+                     background: #FBFCFE; color: inherit; }
+  input[type=text]:focus { outline: none; border-color: #2563EB; background: #fff; }
+  input.bad { border-color: #DC2626; }
+  .need { color: #DC2626; font-size: 15px; margin: 6px 0 0; }
+  .pick { width: 100%; font: inherit; font-size: 18px; color: #2563EB; background: #EEF4FF; border: 1.5px dashed #9DB8F5;
+          border-radius: 14px; padding: 18px 12px; margin-top: 16px; }
+  .picked { margin-top: 12px; font-size: 16px; color: #374151; }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .thumbs img, .thumbs .t { width: 62px; height: 62px; border-radius: 10px; object-fit: cover; background: #EEF1F6; }
+  .thumbs .t { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #475569; }
+  .go { width: 100%; font: inherit; font-size: 19px; font-weight: 600; color: #fff; background: #2563EB; border: 0;
+        border-radius: 14px; padding: 15px; margin-top: 16px; }
+  .go:disabled { background: #A9BDEB; }
+  .ghost { width: 100%; font: inherit; font-size: 17px; color: #2563EB; background: transparent; border: 0; padding: 12px; margin-top: 6px; }
+  .center { text-align: center; }
+  .spinner { width: 36px; height: 36px; border-radius: 50%; border: 3px solid #E3E7EF; border-top-color: #2563EB;
+             animation: spin .9s linear infinite; margin: 8px auto 14px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .bar { height: 10px; background: #E9EDF5; border-radius: 6px; overflow: hidden; margin: 14px 0 8px; }
+  .bar div { height: 100%; width: 0; background: #2563EB; transition: width .25s; }
+  .step { font-size: 19px; margin: 0; }
+  .detail { font-size: 15px; color: #5B6476; margin: 4px 0 0; }
+  .warn { font-size: 15px; color: #92400E; background: #FEF3C7; border-radius: 10px; padding: 10px 12px; margin-top: 12px; }
+  #qr { display: block; width: 100%; max-width: 360px; margin: 4px auto 0; border-radius: 12px; border: 1px solid #E3E7EF; }
+  .hint { font-size: 15px; color: #5B6476; text-align: center; margin: 10px 0 0; }
+  .link { display: block; text-align: center; font-size: 16px; color: #2563EB; margin-top: 14px; }
+  h2 { font-size: 20px; margin: 6px 0 12px; }
+  .proj { display: flex; align-items: center; gap: 8px; padding: 12px 0; border-top: 1px solid #EEF1F6; }
+  .proj:first-child { border-top: 0; }
+  .proj .nm { flex: 1; font-size: 17px; overflow-wrap: anywhere; }
+  .proj button { font: inherit; font-size: 15px; border-radius: 11px; padding: 8px 11px; border: 0; }
+  .proj .q { color: #fff; background: #2563EB; }
+  .proj .a { color: #2563EB; background: #EEF4FF; }
+  .muted { color: #5B6476; font-size: 15px; }
+  .err { color: #B91C1C; font-size: 17px; margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>سوّ باركود</h1>
+  <p class="lead">صور ومقاطع وملفات لملف الإنجاز</p>
+
+  <div class="card center" id="nokey" hidden>
+    <p class="step">هذي الصفحة خاصة بصاحبة ملف الإنجاز.</p>
+    <p class="detail">افتحيها من الرابط الخاص فيك.</p>
+  </div>
+
+  <div class="card" id="form" hidden>
+    <div id="target" class="muted" hidden></div>
+    <div id="nameBox">
+      <label for="name">اسم المشروع</label>
+      <input id="name" type="text" placeholder="مثلاً: مشروع القراءة" autocomplete="off" maxlength="80" enterkeyhint="done">
+      <p class="need" id="needName" hidden>اكتبي اسم المشروع</p>
+    </div>
+    <button class="pick" id="pick" type="button">＋ اختاري الصور والمقاطع أو الملف</button>
+    <input id="files" type="file" multiple accept="image/*,video/*,application/pdf,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx" hidden>
+    <div class="picked" id="picked" hidden></div>
+    <div class="thumbs" id="thumbs"></div>
+    <p class="warn" id="big" hidden></p>
+    <button class="go" id="go" type="button" disabled>سوّي الباركود</button>
+    <button class="ghost" id="cancelAdd" type="button" hidden>رجوع</button>
+  </div>
+
+  <div class="card center" id="work" hidden>
+    <div class="spinner"></div>
+    <p class="step" id="step">لحظة…</p>
+    <div class="bar"><div id="fill"></div></div>
+    <p class="detail" id="detail"></p>
+    <p class="detail">خلي الصفحة مفتوحة لين يخلص.</p>
+  </div>
+
+  <div class="card center" id="fail" hidden>
+    <p class="err" id="failMsg">ما قدرت أكمل.</p>
+    <p class="detail" id="failSub">تأكدي إن النت شغال، وحاولي مرة ثانية.</p>
+    <button class="go" id="retry" type="button">كمّلي من وين وقفت</button>
+    <button class="ghost" id="restart" type="button">ابدئي من جديد</button>
+  </div>
+
+  <div class="card" id="done" hidden>
+    <img id="qr" alt="الباركود">
+    <button class="go" id="save" type="button">احفظي الباركود في الصور</button>
+    <p class="hint" id="saveHint" hidden>اضغطي على الباركود ضغطة طويلة، واختاري «إضافة إلى الصور».</p>
+    <a class="link" id="open" href="#" target="_blank" rel="noopener">شوفي صفحة المشروع</a>
+    <button class="ghost" id="again" type="button">مشروع جديد</button>
+  </div>
+
+  <div class="card" id="mine" hidden>
+    <h2>مشاريعي</h2>
+    <div id="projects"><p class="muted">لحظة…</p></div>
+  </div>
+</main>
+<script src="config.js"></script>
+<script src="qrcode.js"></script>
+<script>
+// صفحة «سوّ باركود»: ترفع الصور والمقاطع والملفات لقوقل درايف حق صاحبة الملف (عن طريق أداتها)،
+// وتسوي باركود عليه اسم المشروع. المفتاح الخاص يجي في الرابط (k=) اللي على الشاشة الرئيسية لجوالها.
+(function () {
+  'use strict';
+  var TOOL = window.ALBUM_TOOL || '';
+  var MAX_SIDE = 2048, JPEG_Q = 0.85, SMALL = 30 * 1024 * 1024;
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = ((location.search + location.hash).match(/[?#&]k=([A-Za-z0-9_-]{8,80})/) || [])[1] || '';
+  try { if (KEY) localStorage.setItem('k', KEY); else KEY = localStorage.getItem('k') || ''; } catch (e) {}
+
+  var files = [], job = null, lastQR = null;
+
+  function only(id) {  // يعرض قسم واحد من الأقسام الرئيسية
+    ['form', 'work', 'fail', 'done'].forEach(function (s) { $(s).hidden = s !== id; });
+  }
+  function count(n, one, two, few, many) {
+    var d = n.toLocaleString('ar-SA');
+    return n === 1 ? one : n === 2 ? two : n <= 10 ? d + ' ' + few : d + ' ' + many;
+  }
+  function kindOf(f) {
+    var t = (f.type || '').toLowerCase(), n = (f.name || '').toLowerCase();
+    if (/^image\//.test(t) || /\.(jpe?g|png|heic|heif|gif|webp)$/.test(n)) return 'image';
+    if (/^video\//.test(t) || /\.(mov|mp4|m4v)$/.test(n)) return 'video';
+    return 'file';
+  }
+  function extOf(f) {
+    var m = (f.name || '').toLowerCase().match(/\.([a-z0-9]{1,5})$/);
+    if (m) return m[1];
+    var t = (f.type || '').toLowerCase();
+    return { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic', 'image/gif': 'gif', 'video/quicktime': 'mov',
+             'video/mp4': 'mp4', 'application/pdf': 'pdf' }[t] || 'bin';
+  }
+  function mb(b) { return (b / 1048576).toLocaleString('ar-SA', { maximumFractionDigits: 0 }); }
+
+  // ---------- الأداة ----------
+  function tool(body) {
+    return fetch(TOOL, { method: 'POST', body: JSON.stringify(Object.assign({ key: KEY }, body)), credentials: 'omit', referrerPolicy: 'no-referrer' })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) { var e = new Error((d && d.error) || 'tool'); e.tool = true; throw e; }
+        return d;
+      });
+  }
+  function listNames(folder) {
+    return fetch(TOOL + '?f=' + encodeURIComponent(folder), { credentials: 'omit', referrerPolicy: 'no-referrer' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { return (d && d.items || []).map(function (x) { return x.name; }); });
+  }
+
+  // ---------- تصغير الصور قبل الرفع (أطول ضلع ٢٠٤٨، جودة ٨٥٪) ----------
+  function shrink(file) {
+    return new Promise(function (resolve) {
+      if (/gif$/i.test(file.type)) return resolve(null);
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth, h = img.naturalHeight, s = Math.min(1, MAX_SIDE / Math.max(w, h));
+          var c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+          var x = c.getContext('2d');
+          x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+          x.drawImage(img, 0, 0, c.width, c.height);
+          c.toBlob(function (b) {
+            URL.revokeObjectURL(url);
+            if (!b || !b.size) return resolve(null);
+            var keep = /jpe?g$/i.test(file.type) && s === 1 && file.size <= b.size;  // صورة صغيرة أصلاً
+            resolve(keep ? null : b);
+          }, 'image/jpeg', JPEG_Q);
+        } catch (e) { URL.revokeObjectURL(url); resolve(null); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); resolve(null); };
+      img.src = url;
+    });
+  }
+  function prepare(file) {
+    if (kindOf(file) !== 'image') return Promise.resolve({ blob: file, ext: extOf(file) });
+    return shrink(file).then(function (b) { return b ? { blob: b, ext: 'jpg' } : { blob: file, ext: extOf(file) }; });
+  }
+
+  // ---------- الرفع ----------
+  function put(url, blob, onp) {
+    return new Promise(function (ok, fail) {
+      var x = new XMLHttpRequest();
+      x.open('PUT', url);
+      x.upload.onprogress = function (e) { if (e.lengthComputable) onp(e.loaded / e.total); };
+      x.onload = function () { x.status >= 200 && x.status < 300 ? ok() : fail(new Error('put ' + x.status)); };
+      x.onerror = function () { fail(new Error('network')); };
+      x.send(blob);
+    });
+  }
+  function base64(blob) {
+    return new Promise(function (ok, fail) {
+      var r = new FileReader();
+      r.onload = function () { ok(String(r.result).split(',')[1] || ''); };
+      r.onerror = fail;
+      r.readAsDataURL(blob);
+    });
+  }
+  function uploadOne(folder, p, onp) {
+    return tool({ action: 'start', folder: folder, ext: p.ext }).then(function (s) {
+      return put(s.upload, p.blob, onp).catch(function (err) {
+        // يمكن الملف وصل ودرايف ما رد على المتصفح: نتأكد قبل لا نرفعه مرة ثانية
+        return listNames(folder).catch(function () { return []; }).then(function (names) {
+          if (names.indexOf(s.name) >= 0) return;
+          if (p.blob.size > SMALL) throw err;
+          return base64(p.blob).then(function (data) { return tool({ action: 'put64', folder: folder, ext: p.ext, data: data }); });
+        });
+      });
+    });
+  }
+
+  function run() {
+    only('work');
+    var n = job.files.length;
+    function progress(i, f) {
+      var pct = Math.round(((i + f) / n) * 100);
+      $('fill').style.width = pct + '%';
+      $('detail').textContent = pct.toLocaleString('ar-SA') + '٪';
+    }
+    var chain = job.folder ? Promise.resolve() : (
+      $('step').textContent = 'أجهّز المشروع…',
+      tool({ action: 'begin', name: job.name }).then(function (b) { job.folder = b.folder; job.link = b.link; }));
+    function next() {
+      if (job.index >= n) return Promise.resolve();
+      var i = job.index, f = job.files[i];
+      $('step').textContent = (n > 1 ? 'أرفع ' + (i + 1).toLocaleString('ar-SA') + ' من ' + n.toLocaleString('ar-SA') : 'أرفع الملف') + '…';
+      progress(i, 0);
+      return prepare(f).then(function (p) {
+        return uploadOne(job.folder, p, function (x) { progress(i, x); });
+      }).then(function () { job.index++; progress(job.index, 0); return next(); });
+    }
+    chain.then(next).then(function () {
+      return showQR(job.link, job.name);
+    }).then(function () {
+      job = null; files = []; drawPicked(); loadProjects();
+    }).catch(function (e) {
+      only('fail');
+      var tooBig = /put|network/.test(String(e && e.message));
+      $('failMsg').textContent = e && e.tool && e.message === 'key' ? 'المفتاح الخاص ما يشتغل.' : 'ما قدرت أكمل الرفع.';
+      $('failSub').textContent = e && e.tool && e.message === 'key' ? 'افتحي الصفحة من الرابط الخاص فيك.' :
+        (tooBig ? 'تأكدي إن النت شغال وخلي الصفحة مفتوحة، وكمّلي.' : 'تأكدي إن النت شغال، وحاولي مرة ثانية.');
+    });
+  }
+
+  // ---------- الباركود مع اسم المشروع ----------
+  function lines(ctx, text, max) {
+    var words = text.split(/\s+/).filter(Boolean), out = [], cur = '';
+    words.forEach(function (w) {
+      var t = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(t).width <= max || !cur) cur = t; else { out.push(cur); cur = w; }
+    });
+    if (cur) out.push(cur);
+    return out;
+  }
+  function makeQR(link, name) {
+    var q = qrcode(0, 'M');
+    q.addData(link);
+    q.make();
+    var n = q.getModuleCount(), W = 720, mod = Math.floor(600 / n), qs = mod * n, off = Math.round((W - qs) / 2);
+    var c = document.createElement('canvas'), x = c.getContext('2d');
+    var font = function (px) { return 'bold ' + px + 'px -apple-system, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", Tahoma, sans-serif'; };
+    var px = 46, ls = [];
+    name = String(name || '').trim();
+    if (name) {
+      for (; px >= 30; px -= 2) {
+        x.font = font(px);
+        ls = lines(x, name, 640);
+        if (ls.length <= 3 && ls.every(function (l) { return x.measureText(l).width <= 640; })) break;
+      }
+    }
+    var lh = Math.round(px * 1.35), textH = ls.length ? ls.length * lh + 40 : 0;
+    c.width = W; c.height = W + textH;
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = '#000';
+    for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect(off + k * mod, off + r * mod, mod, mod);
+    if (ls.length) {
+      x.font = font(px); x.fillStyle = '#111'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      try { x.direction = 'rtl'; } catch (e) {}
+      ls.forEach(function (l, i) { x.fillText(l, W / 2, W + 4 + lh * i + lh / 2); });  // تحت الهامش الأبيض حول الباركود
+    }
+    return new Promise(function (ok) { c.toBlob(ok, 'image/png'); });
+  }
+  function showQR(link, name) {
+    return makeQR(link, name).then(function (png) {
+      lastQR = { png: png, name: name, link: link };
+      $('qr').src = URL.createObjectURL(png);
+      $('qr').alt = 'باركود ' + name;
+      $('open').href = link;
+      $('saveHint').hidden = true;
+      only('done');
+      $('done').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+  $('save').onclick = function () {
+    if (!lastQR) return;
+    var file = new File([lastQR.png], 'باركود ' + lastQR.name.replace(/[\\\/:*?"<>|]/g, ' ') + '.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] }).catch(function () {});
+    } else {
+      $('saveHint').hidden = false;
+    }
+  };
+
+  // ---------- اختيار الملفات ----------
+  function drawPicked() {
+    var t = $('thumbs');
+    t.textContent = '';
+    if (!files.length) { $('picked').hidden = true; $('big').hidden = true; $('go').disabled = true; return; }
+    var c = { image: 0, video: 0, file: 0 }, size = 0;
+    files.forEach(function (f, i) {
+      var k = kindOf(f); c[k]++; size += f.size;
+      if (i >= 12) return;
+      if (k === 'image') {
+        var im = new Image(); im.alt = ''; im.src = URL.createObjectURL(f); t.appendChild(im);
+      } else {
+        var d = document.createElement('div'); d.className = 't'; d.textContent = k === 'video' ? 'مقطع' : extOf(f).toUpperCase(); t.appendChild(d);
+      }
+    });
+    var parts = [c.image && count(c.image, 'صورة وحدة', 'صورتين', 'صور', 'صورة'), c.video && count(c.video, 'مقطع واحد', 'مقطعين', 'مقاطع', 'مقطع'),
+                 c.file && count(c.file, 'ملف واحد', 'ملفين', 'ملفات', 'ملف')].filter(Boolean);
+    $('picked').textContent = 'اخترتي: ' + parts.join(' و');
+    $('picked').hidden = false;
+    var vids = files.filter(function (f) { return kindOf(f) === 'video'; }).reduce(function (a, f) { return a + f.size; }, 0);
+    $('big').hidden = vids < 150 * 1048576;
+    $('big').textContent = 'المقاطع حجمها ' + mb(vids) + ' ميقا، الرفع بياخذ وقت. خلي النت قوي والصفحة مفتوحة.';
+    $('go').disabled = false;
+    $('pick').textContent = '＋ غيّري الاختيار';
+  }
+  $('pick').onclick = function () { $('files').click(); };
+  $('files').onchange = function () {
+    files = Array.prototype.slice.call($('files').files || []);
+    $('files').value = '';
+    if (!files.length) return drawPicked();
+    if (!$('name').value.trim() && files.length === 1 && kindOf(files[0]) === 'file') {
+      var base = files[0].name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim();
+      if (/[\u0600-\u06FF]/.test(base)) $('name').value = base;  // اسم الملف عربي: نقترحه اسماً للمشروع
+    }
+    drawPicked();
+  };
+  $('name').oninput = function () { $('name').classList.remove('bad'); $('needName').hidden = true; };
+  $('go').onclick = function () {
+    var adding = !!addTo, name = adding ? addTo.name : $('name').value.trim().replace(/\s+/g, ' ');
+    if (!name) { $('name').classList.add('bad'); $('needName').hidden = false; $('name').focus(); return; }
+    if (!files.length) return;
+    job = { name: name, files: files.slice(), index: 0, folder: adding ? addTo.id : null, link: adding ? addTo.link : null };
+    endAdd();
+    run();
+  };
+  $('retry').onclick = function () { if (job) run(); };
+  $('restart').onclick = function () { job = null; only('form'); };
+  $('again').onclick = function () { $('name').value = ''; files = []; drawPicked(); $('pick').textContent = '＋ اختاري الصور والمقاطع أو الملف'; only('form'); window.scrollTo(0, 0); };
+
+  // ---------- مشاريعي: باركود أي مشروع، أو إضافة ملفات له (نفس الباركود) ----------
+  var addTo = null;
+  function startAdd(p) {
+    addTo = p;
+    $('target').textContent = 'إضافة ملفات لمشروع: ' + p.name + ' (نفس الباركود)';
+    $('target').hidden = false; $('nameBox').hidden = true; $('cancelAdd').hidden = false;
+    $('go').textContent = 'أضيفي للمشروع';
+    files = []; drawPicked(); $('pick').textContent = '＋ اختاري الصور والمقاطع أو الملف';
+    only('form'); window.scrollTo(0, 0);
+  }
+  function endAdd() {
+    addTo = null;
+    $('target').hidden = true; $('nameBox').hidden = false; $('cancelAdd').hidden = true;
+    $('go').textContent = 'سوّي الباركود';
+  }
+  $('cancelAdd').onclick = function () { endAdd(); files = []; drawPicked(); };
+  function loadProjects() {
+    tool({ action: 'projects' }).then(function (d) {
+      var box = $('projects');
+      box.textContent = '';
+      if (!d.projects.length) { box.innerHTML = '<p class="muted">لسا ما فيه مشاريع.</p>'; return; }
+      d.projects.forEach(function (p) {
+        var row = document.createElement('div'); row.className = 'proj';
+        var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = p.name;
+        var q = document.createElement('button'); q.className = 'q'; q.type = 'button'; q.textContent = 'الباركود';
+        q.onclick = function () { showQR(p.link, p.name); };
+        var a = document.createElement('button'); a.className = 'a'; a.type = 'button'; a.textContent = 'أضيفي';
+        a.onclick = function () { startAdd(p); };
+        row.appendChild(nm); row.appendChild(q); row.appendChild(a); box.appendChild(row);
+      });
+    }).catch(function () { $('projects').innerHTML = '<p class="muted">ما قدرت أجيب المشاريع الحين.</p>'; });
+  }
+
+  if (!KEY || !TOOL) { $('nokey').hidden = false; return; }
+  only('form');
+  $('mine').hidden = false;
+  loadProjects();
+})();
+</script>
+</body>
+</html>
