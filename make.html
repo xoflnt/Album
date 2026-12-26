@@ -7,7 +7,8 @@
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="سوّ باركود">
-<meta name="theme-color" content="#F7F8FB">
+<meta name="theme-color" content="#F7F8FB" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1116" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <title>سوّ باركود</title>
@@ -33,7 +34,7 @@
   .btn:disabled { background: #A9BDEB; }
   .btn.soft { color: #2563EB; background: #EEF4FF; }
   .btn.ghost { color: #2563EB; background: transparent; font-weight: 500; }
-  .btn.danger { color: #DC2626; background: #FEF2F2; }
+  .btn.danger { color: #B91C1C; background: #FEF2F2; }
   .btn svg { width: 22px; height: 22px; flex: none; }
   .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 84px; border: 0; border-radius: 14px;
@@ -69,7 +70,7 @@
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
   .tile { position: relative; aspect-ratio: 1 / 1; border-radius: 12px; overflow: hidden; background: #EEF1F6; }
   .tile.page { aspect-ratio: 3 / 4; background: #fff; border: 1px solid #E3E7EF; }
-  .tile img, .tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
   .tile.page img, .tile.file img { object-fit: contain; background: #fff; }
   .tile .ic { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #64748B; padding: 6px; }
   .tile .ic svg { width: 30px; height: 30px; }
@@ -84,6 +85,11 @@
   .tile .x { left: 5px; }
   .tile .rot { right: 5px; }
   .tile .x svg, .tile .rot svg { width: 16px; height: 16px; }
+  @media (max-width: 380px) {  /* جوالات صغيرة: أزرار المربعات أصغر عشان ما تغطي الأيقونة */
+    .tile .x, .tile .rot { width: 28px; height: 28px; top: 4px; }
+    .tile .x { left: 4px; } .tile .rot { right: 4px; }
+    .tile .ic { padding-top: 22px; }
+  }
   .tile .no { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, .62); color: #fff; border-radius: 8px; padding: 1px 8px; font-size: 13px; }
   .sum { margin-top: 12px; font-size: 16px; color: #374151; }
   .warn { font-size: 15px; color: #92400E; background: #FEF3C7; border-radius: 10px; padding: 10px 12px; margin-top: 12px; }
@@ -126,6 +132,41 @@
            box-shadow: 0 8px 24px rgba(0, 0, 0, .25); font-size: 16px; }
   .toast span { flex: 1; overflow-wrap: anywhere; }
   .toast button { background: none; border: 0; color: #93C5FD; font-weight: 700; font-size: 16px; padding: 6px 4px; flex: none; }
+  /* الوضع الليلي */
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; }
+    body { background: #0E1116; color: #E8EAF0; }
+    .back, .btn.ghost { color: #60A5FA; }
+    .lead, .muted, .pmeta, .empty, .detail, .hint { color: #9AA3B2; }
+    .card, .proj, .sheet { background: #1A1D23; box-shadow: none; }
+    .btn { background: #2F6FED; }
+    .btn:disabled { background: #26324A; color: #7D889E; }
+    .btn.soft, .tool, .icon-btn { background: #1B2A44; color: #93C5FD; }
+    .btn.ghost { background: transparent; }
+    .btn.danger { background: #3A1D1F; color: #FCA5A5; }
+    input[type=text], input[type=search] { background: #12151B; border-color: #2C313A; color: #E8EAF0; }
+    input[type=text]:focus, input[type=search]:focus { background: #12151B; border-color: #3B82F6; }
+    input.bad { border-color: #F87171; }
+    .need, .err { color: #F87171; }
+    .spinner { border-color: #2C313A; border-top-color: #3B82F6; }
+    .cover, .tile { background: #22262E; color: #6B7280; }
+    .tile .ic { color: #9AA3B2; }
+    .tile.page { background: #fff; border-color: #2C313A; }
+    .tile.file { background: #2E2416; }
+    .tile.file .ic { color: #FBBF24; }
+    .chev { color: #5B6476; }
+    .sum { color: #C9CED8; }
+    .warn { background: #3A2E12; color: #FCD34D; }
+    .switch i { background: #3A3F48; }
+    .switch input:checked + i { background: #2F6FED; }
+    .bar { background: #2C313A; }
+    .bar div { background: #3B82F6; }
+    #qr { border-color: #2C313A; }
+    .note { background: #1B2A44; color: #BFDBFE; }
+    .sheet p { color: #C9CED8; }
+    .modal { background: rgba(0, 0, 0, .6); }
+    .toast { background: #2A2F38; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
+  }
 </style>
 </head>
 <body>
@@ -475,13 +516,8 @@
       var t = el('div', 'tile' + (k === 'file' ? ' file' : ''));
       if (k === 'image') { var im = new Image(); im.alt = ''; im.src = f.__url || (f.__url = URL.createObjectURL(f)); t.appendChild(im); }
       else if (k === 'video') {
+        // بدون معاينة فيديو حية: أخف على الجوال وأضمن (مشغّل الفيديو مع الصور طيّح متصفح سفاري في الاختبار)
         var v = el('div', 'ic', ICON.video + '<span></span>'); v.querySelector('span').textContent = 'مقطع · ' + mb(f.size) + ' ميقا'; t.appendChild(v);
-        var vid = document.createElement('video');  // أول لقطة من المقطع
-        vid.muted = true; vid.playsInline = true; vid.preload = 'metadata';
-        vid.src = (f.__url || (f.__url = URL.createObjectURL(f))) + '#t=0.1';
-        vid.onerror = function () { vid.remove(); };
-        t.appendChild(vid);
-        t.appendChild(el('div', 'badge', ICON.video + 'مقطع'));
       }
       else { var ic = el('div', 'ic', ICON.file + '<span></span>'); ic.querySelector('span').textContent = baseOf(f) || f.name; t.appendChild(ic); }
       var x = el('button', 'x', ICON.x); x.type = 'button'; x.setAttribute('aria-label', 'شيلي هذا');
@@ -900,7 +936,7 @@
       var x = new XMLHttpRequest();
       x.open('PUT', url);
       x.upload.onprogress = function (e) { if (e.lengthComputable) onp(e.loaded / e.total); };
-      x.onload = function () { x.status >= 200 && x.status < 300 ? ok() : fail(new Error('put ' + x.status)); };
+      x.onload = function () { if (x.status >= 200 && x.status < 300) ok(); else { var e = new Error('put ' + x.status); e.status = x.status; e.quota = x.status === 403; fail(e); } };
       x.onerror = function () { fail(new Error('network')); };
       x.send(blob);
     });
@@ -934,6 +970,7 @@
       return rangePut(sess.url, p.blob.slice(start, end + 1), 'bytes ' + start + '-' + end + '/' + total, function (n) { onp((start + n) / total); })
         .then(function (r) {
           if (r.status === 200 || r.status === 201) { file.__sess = null; return; }
+          if (r.status === 403) { var q = new Error('quota'); q.quota = true; throw q; }  // المساحة خلصت: نكمل نفس الرفع بعد ما تفضّي
           if (r.status !== 308) { file.__sess = null; throw new Error('put ' + r.status); }  // المرة الجاية يبدأ هذا الملف من جديد
           sess.offset = r.range ? nextByte(r) : end + 1;
           return loop();
@@ -956,6 +993,7 @@
     if (p.blob.size > CHUNK) return uploadBig(folder, p, onp);
     return tool({ action: 'start', folder: folder, ext: p.ext, name: p.base }).then(function (s) {
       return putFile(s.upload, p.blob, onp).catch(function (err) {
+        if (err.quota) throw err;  // المساحة خلصت: ما فيه فايدة نعيد
         // يمكن الملف وصل ودرايف ما رد على المتصفح: نتأكد قبل لا نرفعه مرة ثانية
         return read('f=' + encodeURIComponent(folder)).catch(function () { return {}; }).then(function (d) {
           if ((d.items || []).some(function (x) { return x.name === s.name; })) return;
@@ -974,7 +1012,8 @@
     } catch (e) {}
   }
   document.addEventListener('visibilitychange', function () { if (busy && document.visibilityState === 'visible') { lock = null; keepAwake(true); } });
-  function startJob(j) { job = j; job.index = 0; run(); }
+  function startJob(j) { if (busy) return; job = j; job.index = 0; run(); }
+  window.addEventListener('beforeunload', function (e) { if (busy) { e.preventDefault(); e.returnValue = ''; } });
   function run() {
     busy = true; keepAwake(true); closeModal();
     show('work');
@@ -1012,8 +1051,9 @@
       busy = false; keepAwake(false);
       show('fail');
       var key = e && e.tool && e.message === 'key';
-      $('failMsg').textContent = key ? 'المفتاح الخاص ما يشتغل.' : 'ما قدرت أكمل الرفع.';
-      $('failSub').textContent = key ? 'افتحي الصفحة من الرابط الخاص فيك.' : 'تأكدي إن النت شغال وخلي الصفحة مفتوحة، وكمّلي.';
+      var full = e && (e.quota || (e.tool && /quota|storage|403/i.test(e.message)));
+      $('failMsg').textContent = key ? 'المفتاح الخاص ما يشتغل.' : full ? 'مساحة قوقل درايف ممتلئة.' : 'ما قدرت أكمل الرفع.';
+      $('failSub').textContent = key ? 'افتحي الصفحة من الرابط الخاص فيك.' : full ? 'احذفي أشياء ما تحتاجينها من قوقل درايف أو جيميل، وبعدين اضغطي «كمّلي».' : 'تأكدي إن النت شغال وخلي الصفحة مفتوحة، وكمّلي.';
       $('retry').hidden = key;
     });
   }
