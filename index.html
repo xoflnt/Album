@@ -30,6 +30,17 @@
   .item { background: #fff; border-radius: 16px; overflow: hidden; margin: 0 0 14px;
           box-shadow: 0 1px 3px rgba(20, 33, 61, .08); }
   .item img, .item video { display: block; width: 100%; height: auto; background: #EEF1F6; }
+  .ph { position: relative; background: #EEF1F6; }
+  .ph.wait::after { content: ''; position: absolute; top: 50%; left: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px;
+                    border-radius: 50%; border: 3px solid #DCE2EC; border-top-color: #2563EB; animation: spin .9s linear infinite; }
+  .frame { position: relative; width: 100%; background: #111; }
+  .frame iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
+  @supports not (aspect-ratio: 1 / 1) { .frame { height: 70vw; max-height: 560px; } }
+  .file { display: flex; align-items: center; gap: 14px; padding: 16px; }
+  .file .ic { flex: none; width: 46px; height: 54px; border-radius: 9px; background: #FDECEC; color: #C62828;
+              font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+  .file .nm { flex: 1; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+  .file a { flex: none; font-size: 16px; color: #fff; background: #2563EB; padding: 9px 16px; border-radius: 12px; text-decoration: none; }
 </style>
 </head>
 <body>
@@ -38,7 +49,7 @@
   <p id="msg">لحظة، يفتح الألبوم…</p>
   <p class="sub" id="sub" hidden></p>
   <button class="btn" id="retry" type="button" hidden>حاولي مرة ثانية</button>
-  <a class="link" id="apple" href="#" hidden>أو افتحي الألبوم في موقع iCloud</a>
+  <a class="link" id="apple" href="#" hidden></a>
 </div>
 <header id="head" hidden>
   <h1 id="title"></h1>
@@ -46,46 +57,73 @@
 </header>
 <main id="list" hidden></main>
 <script>
-// صفحة تعرض صور ألبوم iCloud المشترك مباشرة، بنفس البيانات العامة اللي تستخدمها صفحة الألبوم في iCloud.
-// ما تفتح رابط الألبوم نفسه، لأن الآيفون إذا فتح رابط الألبوم يطلب من اللي يمسح إنه ينضم.
-// رقم الألبوم يجي بعد علامة #، وهذا الجزء ما يوصل لسيرفر GitHub أبداً.
+// صفحة باركودات ملف الإنجاز. تعرض محتوى المشروع مباشرة من مكانه:
+//   #<رقم ألبوم iCloud>   ألبوم iCloud مشترك (بنفس البيانات العامة اللي تستخدمها صفحة iCloud)
+//   #g:<رقم مجلد درايف>   مجلد مشروع في قوقل درايف (عن طريق أداة قوقل حقت صاحبة الملف)
+// ما تفتح صفحة ألبوم iCloud نفسها، لأن الآيفون إذا فتحها يطلب من اللي يمسح إنه ينضم.
+// اللي بعد علامة # ما يوصل لسيرفر GitHub أبداً.
 (function () {
   'use strict';
   var CK = 'https://ckdatabasews.icloud.com/database/1/com.apple.photos.cloud/production/';
+  var TOOL = '';  // رابط أداة قوقل (ينتهي بـ /exec)
+  var queue = [], active = 0;  // دور تحميل صور درايف
   function $(id) { return document.getElementById(id); }
 
-  function show(msg, sub, retry, appleLink) {
+  var linkText = 'افتحي الألبوم في موقع iCloud';
+  function setLink(href, text) { $('apple').href = href; linkText = text; }
+  function show(msg, sub, retry, link) {
     $('spin').hidden = true;
     $('msg').textContent = msg;
     $('sub').textContent = sub || '';
     $('sub').hidden = !sub;
     $('retry').hidden = !retry;
-    $('apple').hidden = !appleLink;
-    $('apple').textContent = (retry ? 'أو ' : '') + 'افتحي الألبوم في موقع iCloud';
+    $('apple').hidden = !link;
+    $('apple').textContent = (retry ? 'أو ' : '') + linkText;
+  }
+  $('retry').onclick = function () { location.reload(); };
+
+  function plural(n, one, two, few, many) {
+    var d = n.toLocaleString('ar-SA');
+    return n === 1 ? one : n === 2 ? two : n <= 10 ? d + ' ' + few : d + ' ' + many;
+  }
+  function finish(title, parts) {
+    title = title || 'ألبوم المشروع';
+    document.title = title;
+    $('title').textContent = title;
+    $('count').textContent = parts.filter(Boolean).join(' و');
+    $('state').hidden = true;
+    $('head').hidden = false;
+    $('list').hidden = false;
+  }
+  function timed(url, init) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : 0;
+    init.credentials = 'omit';
+    init.referrerPolicy = 'no-referrer';
+    if (ctl) init.signal = ctl.signal;
+    return fetch(url, init).then(function (r) {
+      clearTimeout(timer);
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    }, function (e) { clearTimeout(timer); throw e; });
   }
 
-  var m = (location.hash || '').replace(/^#/, '').match(/^([A-Za-z0-9_-]{10,60})(?:[\/?&].*)?$/);
+  var h = (location.hash || '').replace(/^#/, '');
+  var g = h.match(/^g:([A-Za-z0-9_-]{10,100})(?:[\/?&].*)?$/);
+  var m = h.match(/^([A-Za-z0-9_-]{10,60})(?:[\/?&].*)?$/);
+  if (g) { drive(g[1]); return; }
   if (!m) { show('الرابط ناقص، امسحي الباركود مرة ثانية.'); return; }
+
+  // ================= ألبوم iCloud =================
   var id = m[1];
-  $('apple').href = 'https://photos.icloud.com/shared/album/' + id;
-  $('retry').onclick = function () { location.reload(); };
+  setLink('https://photos.icloud.com/shared/album/' + id, 'افتحي الألبوم في موقع iCloud');
 
   function call(path, body, token) {
     var url = CK + path + '?remapEnums=true&getCurrentSyncToken=true&sharing_url_key=' + encodeURIComponent(id) +
               (token ? '&publicAccessAuthToken=' + encodeURIComponent(token) : '');
-    var ctl = window.AbortController ? new AbortController() : null;
-    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 20000) : 0;
-    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body),
-                        credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl ? ctl.signal : undefined })
-      .then(function (r) {
-        clearTimeout(timer);
-        if (!r.ok) throw new Error('http ' + r.status);
-        return r.json();
-      }, function (e) { clearTimeout(timer); throw e; });
+    return timed(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
   }
-
   function val(fields, key) { var x = fields && fields[key]; return x ? x.value : undefined; }
-
   // ملف بحجم معيّن (مثل resJPEGMed) من خانات الصورة، مع نوعه ومقاسه
   function file(fields, name) {
     var a = val(fields, name + 'Res');
@@ -107,11 +145,6 @@
   }
   function link(f, name) { return f.url.split('${f}').join(name); }
   function size(el, f) { if (f && f.w > 0 && f.h > 0) { el.setAttribute('width', f.w); el.setAttribute('height', f.h); } }
-
-  function plural(n, one, two, few, many) {
-    var d = n.toLocaleString('ar-SA');
-    return n === 1 ? one : n === 2 ? two : n <= 10 ? d + ' ' + few : d + ' ' + many;
-  }
 
   function render(title, assets, masters) {
     var list = $('list'), photos = 0, videos = 0;
@@ -167,20 +200,11 @@
       list.appendChild(card);
     });
     if (!photos && !videos) { show('الألبوم فاضي حالياً.', 'إذا انضافت له صور، بتطلع هنا.'); return; }
-    document.title = title || 'ألبوم المشروع';
-    $('title').textContent = title || 'ألبوم المشروع';
-    var parts = [];
-    if (photos) parts.push(plural(photos, 'صورة وحدة', 'صورتين', 'صور', 'صورة'));
-    if (videos) parts.push(plural(videos, 'مقطع واحد', 'مقطعين', 'مقاطع', 'مقطع'));
-    $('count').textContent = parts.join(' و');
-    $('state').hidden = true;
-    $('head').hidden = false;
-    list.hidden = false;
+    finish(title, [photos && plural(photos, 'صورة وحدة', 'صورتين', 'صور', 'صورة'),
+                   videos && plural(videos, 'مقطع واحد', 'مقطعين', 'مقاطع', 'مقطع')]);
   }
 
-  function gone() { show('هذا الألبوم ما عاد متاح.', 'يمكن انحذف، أو توقفت مشاركته.', false, true); }
-
-  async function main() {
+  async function icloud() {
     var r = await call('public/records/resolve', { shortGUIDs: [{ value: id }] });
     var res = r && r.results && r.results[0];
     if (!res || res.serverErrorCode === 'NOT_FOUND') return gone();
@@ -208,10 +232,112 @@
     }
     render(title, assets, masters);
   }
+  function gone() { show('هذا الألبوم ما عاد متاح.', 'يمكن انحذف، أو توقفت مشاركته.', false, true); }
 
-  main().catch(function () {
+  icloud().catch(function () {
     show('ما قدرت أفتح الألبوم الحين.', 'تأكدي إن النت شغال، وحاولي مرة ثانية.', true, true);
   });
+  return;
+
+  // ================= مجلد مشروع في قوقل درايف =================
+  function drive(fid) {
+    var folderLink = 'https://drive.google.com/drive/folders/' + fid;
+    setLink(folderLink, 'افتحي المجلد في قوقل درايف');
+    $('msg').textContent = 'لحظة، يفتح المشروع…';
+    if (!TOOL) { location.replace(folderLink); return; }
+    timed(TOOL + '?f=' + encodeURIComponent(fid), {}).then(function (d) {
+      if (!d || !d.ok) { show('هذا المشروع ما عاد متاح.', 'يمكن انحذف، أو توقفت مشاركته.', false, true); return; }
+      var items = (d.items || []).filter(function (x) { return x && x.id; });
+      if (!items.length) { show('المشروع فاضي حالياً.', 'إذا انضافت له ملفات، بتطلع هنا.'); return; }
+      if (items.length === 1 && items[0].kind !== 'image' && items[0].kind !== 'video') { location.replace(view(items[0].id)); return; }
+      renderDrive(String(d.title || '').trim(), items);
+    }, function () { location.replace(folderLink); });  // الأداة ما ردّت: نفتح المجلد نفسه في درايف
+  }
+  function view(fileId) { return 'https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view'; }
+  function preview(fileId) { return 'https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/preview'; }
+  function ratio(it, fallback) { return it.w > 0 && it.h > 0 ? it.w + ' / ' + it.h : fallback; }
+
+  function renderDrive(title, items) {
+    var list = $('list'), n = { image: 0, video: 0, file: 0 };
+    var io = window.IntersectionObserver ? new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); e.target.__load(); } });
+    }, { rootMargin: '800px 0px' }) : null;
+    items.forEach(function (it) {
+      var card = document.createElement('div');
+      card.className = 'item';
+      if (it.kind === 'image') { n.image++; card.appendChild(photo(it, n.image, io)); }
+      else if (it.kind === 'video') { n.video++; card.appendChild(frame(it, 'مقطع ' + n.video.toLocaleString('ar-SA'), '16 / 9')); }
+      else { n.file++; card.appendChild(fileRow(it)); }
+      list.appendChild(card);
+    });
+    finish(title, [n.image && plural(n.image, 'صورة وحدة', 'صورتين', 'صور', 'صورة'),
+                   n.video && plural(n.video, 'مقطع واحد', 'مقطعين', 'مقاطع', 'مقطع'),
+                   n.file && plural(n.file, 'ملف واحد', 'ملفين', 'ملفات', 'ملف')]);
+  }
+
+  // الصور تنجاب ٣ ٣ أول ما تقرب من الشاشة
+  function pump() {
+    while (active < 3 && queue.length) {
+      active++;
+      queue.shift()(function () { active--; pump(); });
+    }
+  }
+  function photo(it, num, io) {
+    var box = document.createElement('div');
+    box.className = 'ph wait';
+    box.style.aspectRatio = ratio(it, '4 / 3');
+    var img = new Image();
+    img.alt = 'صورة ' + num.toLocaleString('ar-SA');
+    img.decoding = 'async';
+    box.appendChild(img);
+    function swap() {  // ما قدرنا نعرضها هنا: نعرضها بعارض قوقل نفسه
+      if (box.parentNode) box.parentNode.replaceChild(frame(it, img.alt, '4 / 3'), box);
+    }
+    box.__load = function () {
+      queue.push(function (done) {
+        timed(TOOL + '?i=' + encodeURIComponent(it.id), {}).then(function (d) {
+          if (!d || !d.ok || !d.data) throw new Error('no image');
+          var bin = atob(d.data), arr = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          img.onload = function () { box.className = 'ph'; box.style.aspectRatio = ''; done(); };
+          img.onerror = function () { swap(); done(); };
+          img.src = URL.createObjectURL(new Blob([arr], { type: d.mime || 'image/jpeg' }));
+        }).catch(function () { swap(); done(); });
+      });
+      pump();
+    };
+    if (io) io.observe(box); else box.__load();
+    return box;
+  }
+  function frame(it, title, fallback) {
+    var box = document.createElement('div');
+    box.className = 'frame';
+    box.style.aspectRatio = ratio(it, fallback);
+    var f = document.createElement('iframe');
+    f.src = preview(it.id);
+    f.title = title;
+    f.setAttribute('loading', 'lazy');
+    f.setAttribute('allow', 'autoplay; fullscreen');
+    f.setAttribute('allowfullscreen', '');
+    f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    box.appendChild(f);
+    return box;
+  }
+  function fileRow(it) {
+    var row = document.createElement('div');
+    row.className = 'file';
+    var ic = document.createElement('div');
+    ic.className = 'ic';
+    ic.textContent = it.kind === 'pdf' ? 'PDF' : 'ملف';
+    var nm = document.createElement('div');
+    nm.className = 'nm';
+    nm.textContent = String(it.name || 'ملف').replace(/\.[A-Za-z0-9]{1,5}$/, '');  // بدون .pdf عشان ما تنقلب مع العربي
+    var a = document.createElement('a');
+    a.href = view(it.id);
+    a.textContent = 'افتحي';
+    row.appendChild(ic); row.appendChild(nm); row.appendChild(a);
+    return row;
+  }
 })();
 </script>
 </body>
