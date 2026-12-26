@@ -108,6 +108,24 @@
   .detail { font-size: 15px; color: #5B6476; margin: 4px 0 0; }
   .err { color: #B91C1C; font-size: 18px; margin: 0 0 6px; }
 
+  /* شكل الأوراق ومحرر الحواف */
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: #EEF1F6; border-radius: 12px; padding: 4px; }
+  .modes button { border: 0; background: transparent; border-radius: 9px; padding: 10px 4px; font-size: 15px; font-weight: 600; color: #475569; min-height: 44px; }
+  .modes button[aria-pressed="true"] { background: #fff; color: #1D4ED8; box-shadow: 0 1px 3px rgba(20, 33, 61, .18); }
+  .tile.page { cursor: pointer; }
+  .cropbox { position: relative; margin: 14px auto 0; width: fit-content; max-width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .cropbox img { display: block; max-width: 100%; max-height: 60vh; border-radius: 6px; -webkit-user-drag: none; }
+  .cropbox svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .cropbox .hd { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: rgba(37, 99, 235, .25);
+                 border: 3px solid #fff; box-shadow: 0 0 0 2px #2563EB, 0 2px 6px rgba(0, 0, 0, .35); touch-action: none; z-index: 2; }
+  .cropbox .hd::after { content: ''; position: absolute; inset: -16px; border-radius: 50%; }
+  .loupe { position: absolute; width: 110px; height: 110px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .4);
+           background-repeat: no-repeat; background-color: #000; pointer-events: none; z-index: 3; }
+  .loupe::before, .loupe::after { content: ''; position: absolute; background: #2563EB; }
+  .loupe::before { left: 50%; top: 32%; bottom: 32%; width: 2px; margin-left: -1px; }
+  .loupe::after { top: 50%; left: 32%; right: 32%; height: 2px; margin-top: -1px; }
+  .cropbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+
   /* المشروع */
   .phead { display: flex; align-items: flex-start; gap: 10px; }
   .phead h2 { flex: 1; }
@@ -158,6 +176,9 @@
     .sum { color: #C9CED8; }
     .warn { background: #3A2E12; color: #FCD34D; }
     .switch i { background: #3A3F48; }
+    .modes { background: #22262E; }
+    .modes button { color: #9AA3B2; }
+    .modes button[aria-pressed="true"] { background: #1A1D23; color: #93C5FD; }
     .switch input:checked + i { background: #2F6FED; }
     .bar { background: #2C313A; }
     .bar div { background: #3B82F6; }
@@ -217,11 +238,37 @@
       <button class="btn ghost" id="fromAlbum" type="button" style="margin-top:4px">أو اختاري صور أوراق من الألبوم</button>
       <div class="grid" id="pages"></div>
       <div id="scanMore" hidden>
-        <label class="switch"><span>تحسين تلقائي: يقص حواف الورقة ويشيل الظل</span><input type="checkbox" id="whiten" checked><i aria-hidden="true"></i></label>
+        <p class="hint" style="margin-top:8px">اضغطي على أي ورقة عشان تعدّلين حوافها.</p>
+        <label style="margin-top:16px">شكل الأوراق</label>
+        <div class="modes" id="modes" role="group" aria-label="شكل الأوراق">
+          <button type="button" data-mode="color" aria-pressed="true">محسّن</button>
+          <button type="button" data-mode="bw" aria-pressed="false">أبيض وأسود</button>
+          <button type="button" data-mode="none" aria-pressed="false">الأصل</button>
+        </div>
         <label for="docName" style="margin-top:16px">اسم الملف</label>
         <input id="docName" type="text" maxlength="60" autocomplete="off" placeholder="مثلاً: ورقة العمل" enterkeyhint="done">
         <button class="btn" id="makePdf" type="button" style="margin-top:16px">حوّليها PDF</button>
       </div>
+    </div>
+  </section>
+
+  <!-- تعديل حواف الورقة -->
+  <section id="crop" hidden>
+    <div class="top"><button class="back" type="button" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>رجوع</button></div>
+    <div class="card">
+      <h2>عدّلي حواف الورقة</h2>
+      <p class="muted" style="margin:6px 0 0">اسحبي الدوائر الأربع لزوايا الورقة.</p>
+      <div class="cropbox" id="cropbox">
+        <img id="cropImg" alt="الورقة">
+        <svg id="cropSvg" aria-hidden="true"></svg>
+        <i class="hd" data-i="0"></i><i class="hd" data-i="1"></i><i class="hd" data-i="2"></i><i class="hd" data-i="3"></i>
+        <div class="loupe" id="loupe" hidden></div>
+      </div>
+      <div class="cropbtns">
+        <button class="btn soft" id="cropAuto" type="button">تلقائي</button>
+        <button class="btn soft" id="cropFull" type="button">الصورة كاملة</button>
+      </div>
+      <button class="btn" id="cropDone" type="button" style="margin-top:10px">تم</button>
     </div>
   </section>
 
@@ -310,7 +357,8 @@
 (function () {
   'use strict';
   var TOOL = window.ALBUM_TOOL || '';
-  var MAX_SIDE = 2048, JPEG_Q = 0.85, PAGE_SIDE = 1800, SMALL = 30 * 1024 * 1024, BIG_VIDEOS = 150 * 1024 * 1024, CHUNK = 8 * 1024 * 1024;
+  var OWNER = String(window.ALBUM_OWNER || '').trim();  // اسمها تحت كل باركود (حفظ الحقوق)
+  var MAX_SIDE = 2048, JPEG_Q = 0.85, PAGE_SIDE = 2000, SMALL = 30 * 1024 * 1024, BIG_VIDEOS = 150 * 1024 * 1024, CHUNK = 8 * 1024 * 1024;
   var HIDDEN = /^(تجربة الأداة|اختبار الأداة)$/;  // مشاريع التجربة ما تطلع
   var $ = function (id) { return document.getElementById(id); };
   var KEY = ((location.search + location.hash).match(/[?#&]k=([A-Za-z0-9_-]{8,80})/) || [])[1] || '';
@@ -370,7 +418,7 @@
   }
 
   // ---------- التنقل (زر الرجوع وسحبة الرجوع تشتغل) ----------
-  var VIEWS = ['nokey', 'home', 'new', 'scan', 'project', 'work', 'fail'];
+  var VIEWS = ['nokey', 'home', 'new', 'scan', 'crop', 'project', 'work', 'fail'];
   function show(v) { VIEWS.forEach(function (s) { $(s).hidden = s !== v; }); window.scrollTo(0, 0); }
   function go(state, replace) { history[replace ? 'replaceState' : 'pushState'](state, ''); render(state); }
   function render(state) {
@@ -380,6 +428,7 @@
     if (state.view === 'project' && state.id) openProject(state.id, state.name, state.link);
     else if (state.view === 'new') show('new');
     else if (state.view === 'scan') show('scan');
+    else if (state.view === 'crop') { if (cropPage) { show('crop'); layoutCrop(); } else go({ view: 'scan' }, true); }
     else { show('home'); loadProjects(); }
   }
   window.addEventListener('popstate', function (e) { render(e.state); });
@@ -560,10 +609,11 @@
   };
 
   // ---------- تصوير أوراق ← PDF ----------
-  var pages = [], scanFor = 'new';
+  // كل ورقة: الأصل مصغّر، وحدود الورقة (تلقائي أو تعدّلها هي)، والتدوير. منها تطلع الصفحة النهائية حسب «شكل الأوراق».
+  var pages = [], scanFor = 'new', mode = 'color', SRC_SIDE = 2200, scanBusy = false;
   function openScan() {
     scanFor = pickFor;
-    pages.forEach(function (p) { URL.revokeObjectURL(p.url); });
+    pages.forEach(function (p) { URL.revokeObjectURL(p.url); URL.revokeObjectURL(p.srcUrl); });
     pages = []; $('docName').value = ''; drawPages();
     go({ view: 'scan' });
   }
@@ -571,9 +621,24 @@
   $('fromAlbum').onclick = function () { $('paperPhotos').click(); };
   $('camera').onchange = function () { addPages($('camera')); };
   $('paperPhotos').onchange = function () { addPages($('paperPhotos')); };
-  $('whiten').onchange = function () {  // صفحة صفحة عشان الذاكرة
-    pages.reduce(function (c, p) { return c.then(function () { return renderPage(p); }); }, Promise.resolve()).then(drawPages);
-  };
+  function drawModes() {
+    Array.prototype.forEach.call(document.querySelectorAll('#modes button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === mode)); });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#modes button'), function (b) {
+    b.onclick = function () {
+      var m = b.getAttribute('data-mode');
+      if (m === mode || scanBusy) return;
+      mode = m; drawModes();
+      working(true);
+      pages.reduce(function (c, p) { return c.then(function () { return renderPage(p); }); }, Promise.resolve())  // صفحة صفحة عشان الذاكرة
+        .catch(function () {}).then(function () { working(false); drawPages(); });
+    };
+  });
+  function working(on) {
+    scanBusy = on;
+    $('shoot').disabled = $('fromAlbum').disabled = $('makePdf').disabled = on;
+    if (on) $('shootText').textContent = 'لحظة…';
+  }
   function loadImage(blob) {
     return new Promise(function (ok, fail) {
       var url = URL.createObjectURL(blob), img = new Image();
@@ -586,27 +651,30 @@
   function addPages(input) {
     var files = Array.prototype.slice.call(input.files || []);
     input.value = '';
-    if (!files.length) return;
-    $('shoot').disabled = $('fromAlbum').disabled = true;
-    $('shootText').textContent = 'لحظة…';
+    if (!files.length || scanBusy) return;
+    working(true);
     files.reduce(function (chain, f) {
       return chain.then(function () {
         return loadImage(f).then(function (img) {  // نصغّر الأصل ونحفظه، ونلقى حدود الورقة مرة وحدة
-          var s = Math.min(1, PAGE_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+          var s = Math.min(1, SRC_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
           var c = document.createElement('canvas');
           c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
           var quad = null;
           try { quad = findPaper(c); } catch (e) {}
-          return toBlob(c, 0.92).then(function (b) { c.width = 0; var p = { src: b, rot: 0, quad: quad }; pages.push(p); return renderPage(p); });
+          return toBlob(c, 0.92).then(function (b) {
+            var p = { src: b, srcUrl: URL.createObjectURL(b), sw: c.width, sh: c.height, rot: 0, quad: quad, auto: quad };
+            c.width = 0; pages.push(p);
+            return renderPage(p);
+          });
         }).catch(function () { toast('ما قدرت أقرأ صورة وحدة'); });
       });
-    }, Promise.resolve()).then(function () { $('shoot').disabled = $('fromAlbum').disabled = false; drawPages(); });
+    }, Promise.resolve()).then(function () { working(false); drawPages(); });
   }
-  // الصفحة النهائية: قص الورقة وتعديل ميلانها، التدوير، وتبييض الورقة. والنتيجة JPEG جاهز للـ PDF
+  // الصفحة النهائية: قص الورقة وتعديل ميلانها، التدوير، وبعدها «شكل الأوراق». والنتيجة JPEG جاهز للـ PDF
   function renderPage(p) {
     return loadImage(p.src).then(function (img) {
-      var on = $('whiten').checked, c = (on && p.quad) ? warp(img, p.quad) : null;
+      var c = p.quad ? warp(img, p.quad) : null;
       if (!c) { c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0); }
       var r = ((p.rot % 360) + 360) % 360;
       if (r) {
@@ -615,16 +683,77 @@
         x.translate(o.width / 2, o.height / 2); x.rotate(r * Math.PI / 180); x.drawImage(c, -c.width / 2, -c.height / 2);
         c.width = 0; c = o;
       }
-      if (on) enhance(c);
-      return toBlob(c, 0.82).then(function (b) {
+      if (mode !== 'none') enhance(c, mode);
+      return toBlob(c, mode === 'none' ? 0.86 : 0.82).then(function (b) {
         if (p.url) URL.revokeObjectURL(p.url);
         p.blob = b; p.url = URL.createObjectURL(b); p.w = c.width; p.h = c.height;
         c.width = 0;
       });
     });
   }
+  // يلقى الورقة: أول بالإضاءة (ورقة فاتحة على خلفية أغمق)، وإذا ما ضبط بالحواف المستقيمة (حتى لو الطاولة فاتحة)
+  function findPaper(c) { var q = paperByLight(c) || paperByEdges(c); return q ? refineQuad(c, q) : null; }
+  // ضبط دقيق: كل حافة تلتصق بمكان تغيّر الإضاءة الحقيقي (من الورقة الفاتحة للخلفية)، وبعدين نقاطع الخطوط من جديد
+  function refineQuad(c, Q) {
+    try {
+      var R = Math.min(1, 1000 / Math.max(c.width, c.height)), w = Math.round(c.width * R), h = Math.round(c.height * R);
+      var t = document.createElement('canvas'); t.width = w; t.height = h;
+      var tx = t.getContext('2d'); tx.drawImage(c, 0, 0, w, h);
+      var d = tx.getImageData(0, 0, w, h).data, n = w * h, L = new Float32Array(n);
+      t.width = 0;
+      for (var i = 0, p = 0; p < n; i += 4, p++) L[p] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      L = blurF(L, w, h);
+      var at = function (x, y) {
+        if (x < 0 || y < 0 || x > w - 1.001 || y > h - 1.001) return NaN;
+        var x0 = x | 0, y0 = y | 0, ax = x - x0, ay = y - y0, o = y0 * w + x0;
+        return (L[o] * (1 - ax) + L[o + 1] * ax) * (1 - ay) + (L[o + w] * (1 - ax) + L[o + w + 1] * ax) * ay;
+      };
+      var q = Q.map(function (pt) { return [pt[0] * R, pt[1] * R]; }), cx = 0, cy = 0;
+      q.forEach(function (pt) { cx += pt[0] / 4; cy += pt[1] / 4; });
+      var lines = [];
+      for (var k = 0; k < 4; k++) {
+        var A = q[k], B = q[(k + 1) % 4], ex = B[0] - A[0], ey = B[1] - A[1], len = Math.hypot(ex, ey), nx = -ey / len, ny = ex / len;
+        if ((A[0] + B[0]) / 2 * nx + (A[1] + B[1]) / 2 * ny < cx * nx + cy * ny) { nx = -nx; ny = -ny; }  // للخارج
+        var pts = [];
+        for (var f = 0.1; f <= 0.9001; f += 0.02) {
+          var px = A[0] + ex * f, py = A[1] + ey * f, bestS = null, bestG = 4;
+          for (var sI = -12; sI <= 12; sI += 0.5) {
+            var g = at(px + nx * (sI - 1), py + ny * (sI - 1)) - at(px + nx * (sI + 1), py + ny * (sI + 1));  // فاتح داخل ← أغمق برا
+            if (g > bestG) { bestG = g; bestS = sI; }
+          }
+          if (bestS !== null) pts.push([px + nx * bestS, py + ny * bestS]);
+        }
+        if (pts.length < 12) return Q;
+        var fit = function (P) {
+          var mx = 0, my = 0, sxx = 0, syy = 0, sxy = 0;
+          P.forEach(function (pt) { mx += pt[0] / P.length; my += pt[1] / P.length; });
+          P.forEach(function (pt) { var dx = pt[0] - mx, dy = pt[1] - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; });
+          var ang = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+          return [mx, my, Math.cos(ang), Math.sin(ang)];
+        };
+        var ln = fit(pts);
+        for (var it = 0; it < 2; it++) {  // نشيل النقاط البعيدة (كتابة قريبة من الحافة) ونعيد
+          var res = pts.map(function (pt) { return Math.abs((pt[0] - ln[0]) * ln[3] - (pt[1] - ln[1]) * ln[2]); });
+          var sorted = res.slice().sort(function (a, b) { return a - b; }), lim = Math.max(1, 2.5 * sorted[sorted.length >> 1]);
+          var keep = pts.filter(function (pt, j) { return res[j] <= lim; });
+          if (keep.length < 10) break;
+          pts = keep; ln = fit(pts);
+        }
+        lines.push(ln);
+      }
+      var out = [];
+      for (k = 0; k < 4; k++) {
+        var l1 = lines[(k + 3) % 4], l2 = lines[k], den = l1[2] * l2[3] - l1[3] * l2[2];
+        if (Math.abs(den) < 1e-6) return Q;
+        var tq = ((l2[0] - l1[0]) * l2[3] - (l2[1] - l1[1]) * l2[2]) / den, X = l1[0] + l1[2] * tq, Y = l1[1] + l1[3] * tq;
+        if (Math.hypot(X - q[k][0], Y - q[k][1]) > 0.03 * Math.max(w, h) || X < 0 || Y < 0 || X > w || Y > h) return Q;
+        out.push([X / R, Y / R]);
+      }
+      return out;
+    } catch (e) { return Q; }
+  }
   // يلقى الورقة في الصورة: أكبر منطقة فاتحة، شكلها رباعي، وحولها خلفية أغمق. إذا مو متأكد يرجع null (ما نقص شي)
-  function findPaper(c) {
+  function paperByLight(c) {
     var S = Math.min(1, 480 / Math.max(c.width, c.height)), w = Math.max(16, Math.round(c.width * S)), h = Math.max(16, Math.round(c.height * S));
     var t = document.createElement('canvas'); t.width = w; t.height = h;
     var tx = t.getContext('2d'); tx.drawImage(c, 0, 0, w, h);
@@ -740,6 +869,140 @@
     }
     return o;
   }
+  function blurF(a, w, h) {  // تنعيم ٣×٣ (أرقام عشرية)
+    var o = new Float32Array(a.length), x, y;
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      var s = 0, m = 0;
+      for (var dy = -1; dy <= 1; dy++) { var yy = y + dy; if (yy < 0 || yy >= h) continue;
+        for (var dx = -1; dx <= 1; dx++) { var xx = x + dx; if (xx < 0 || xx >= w) continue; s += a[yy * w + xx]; m++; } }
+      o[y * w + x] = s / m;
+    }
+    return o;
+  }
+  // الحواف المستقيمة (تحويل Hough): نلقى أربع خطوط قوية تسوي شكل ورقة، ونختار الأكبر اللي حوافه واضحة
+  function paperByEdges(c) {
+    var S = Math.min(1, 400 / Math.max(c.width, c.height)), w = Math.max(16, Math.round(c.width * S)), h = Math.max(16, Math.round(c.height * S));
+    var t = document.createElement('canvas'); t.width = w; t.height = h;
+    var tx = t.getContext('2d'); tx.drawImage(c, 0, 0, w, h);
+    var d = tx.getImageData(0, 0, w, h).data, n = w * h, L = new Float32Array(n), i, p, x, y;
+    t.width = 0;
+    for (i = 0, p = 0; p < n; i += 4, p++) L[p] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    L = blurF(blurF(L, w, h), w, h);  // نخفي الكتابة وحبيبات الطاولة
+    var G = new Float32Array(n), A = new Float32Array(n), gmax = 0;
+    for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) {
+      p = y * w + x;
+      var gx = (L[p - w + 1] + 2 * L[p + 1] + L[p + w + 1]) - (L[p - w - 1] + 2 * L[p - 1] + L[p + w - 1]);
+      var gy = (L[p + w - 1] + 2 * L[p + w] + L[p + w + 1]) - (L[p - w - 1] + 2 * L[p - w] + L[p - w + 1]);
+      G[p] = Math.sqrt(gx * gx + gy * gy); A[p] = Math.atan2(gy, gx);
+      if (G[p] > gmax) gmax = G[p];
+    }
+    if (gmax < 12) return null;
+    var hist = new Uint32Array(256), acc = 0, cut = 255;
+    for (p = 0; p < n; p++) hist[Math.min(255, (G[p] / gmax * 255) | 0)]++;
+    for (; cut > 0; cut--) { acc += hist[cut]; if (acc > n * 0.12) break; }  // حتى الحواف الخفيفة (ورقة بيضاء على طاولة فاتحة)
+    var thr = Math.max(cut / 255 * gmax, 10), D = Math.ceil(Math.hypot(w, h)), NR = 2 * D + 1, H = new Uint32Array(180 * NR);
+    var cs = new Float32Array(180), sn = new Float32Array(180), M = new Uint8Array(n), cnt = 0;
+    for (i = 0; i < 180; i++) { cs[i] = Math.cos(i * Math.PI / 180); sn[i] = Math.sin(i * Math.PI / 180); }
+    for (y = 2; y < h - 2; y++) for (x = 2; x < w - 2; x++) {
+      p = y * w + x;
+      if (G[p] < thr) continue;
+      M[p] = 1; cnt++;
+      var a0 = Math.round(A[p] * 180 / Math.PI);  // اتجاه التدرّج = اتجاه عمودي الخط
+      for (var dt = -8; dt <= 8; dt++) {
+        var th = ((a0 + dt) % 180 + 180) % 180, rr = x * cs[th] + y * sn[th];
+        H[th * NR + Math.round(rr) + D]++;
+      }
+    }
+    if (cnt < 60) return null;
+    var peaks = [];
+    for (var th = 0; th < 180; th++) for (var r = 0; r < NR; r++) {
+      var v = H[th * NR + r];
+      if (v < 25) continue;
+      var top = true;
+      for (var a2 = -4; a2 <= 4 && top; a2++) for (var r2 = -6; r2 <= 6; r2++) {
+        var tt = th + a2, ro = r + r2;
+        if (!a2 && !r2) continue;
+        if (tt < 0) { tt += 180; ro = NR - 1 - ro; } else if (tt >= 180) { tt -= 180; ro = NR - 1 - ro; }  // ٠° و١٨٠° نفس الاتجاه
+        if (ro < 0 || ro >= NR) continue;
+        if (H[tt * NR + ro] > v) { top = false; break; }
+      }
+      if (top) peaks.push({ th: th, r: r - D, v: v });
+    }
+    peaks.sort(function (a, b) { return b.v - a.v; });
+    var V = [], Z = [];
+    function same(a, b) {  // نفس الخط تقريباً (مع اعتبار ٠° = ١٨٠°)
+      var dth = Math.abs(a.th - b.th);
+      if (dth <= 3) return Math.abs(a.r - b.r) <= 8;
+      return 180 - dth <= 3 && Math.abs(a.r + b.r) <= 8;
+    }
+    peaks.slice(0, 60).forEach(function (q) {
+      var list = Math.min(q.th, 180 - q.th) < 35 ? V : Math.abs(q.th - 90) < 35 ? Z : null;
+      if (list && !list.some(function (o) { return same(o, q); })) list.push(q);
+    });
+    V = V.slice(0, 10); Z = Z.slice(0, 10);
+    if (V.length < 2 || Z.length < 2) return null;
+    function meet(a, b) {
+      var ca = cs[a.th], sa = sn[a.th], cb = cs[b.th], sb = sn[b.th], det = ca * sb - sa * cb;
+      return Math.abs(det) < 1e-6 ? null : [(a.r * sb - b.r * sa) / det, (ca * b.r - cb * a.r) / det];
+    }
+    function on(px, py) {
+      var xi = Math.round(px), yi = Math.round(py);
+      for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+        var xx = xi + dx, yy = yi + dy;
+        if (xx >= 0 && yy >= 0 && xx < w && yy < h && M[yy * w + xx]) return 1;
+      }
+      return 0;
+    }
+    var best = null, mx = 0.015 * w, my = 0.015 * h, minSide = 0.25 * Math.min(w, h);
+    for (var i1 = 0; i1 < V.length; i1++) for (var i2 = i1 + 1; i2 < V.length; i2++) for (var j1 = 0; j1 < Z.length; j1++) for (var j2 = j1 + 1; j2 < Z.length; j2++) {
+      var P = [meet(V[i1], Z[j1]), meet(V[i1], Z[j2]), meet(V[i2], Z[j1]), meet(V[i2], Z[j2])];
+      if (P.some(function (q) { return !q || q[0] < mx || q[1] < my || q[0] > w - 1 - mx || q[1] > h - 1 - my; })) continue;
+      var tl = P[0], tr = P[0], br = P[0], bl = P[0];
+      P.forEach(function (q) {
+        if (q[0] + q[1] < tl[0] + tl[1]) tl = q; if (q[0] + q[1] > br[0] + br[1]) br = q;
+        if (q[0] - q[1] > tr[0] - tr[1]) tr = q; if (q[0] - q[1] < bl[0] - bl[1]) bl = q;
+      });
+      var Q = [tl, tr, br, bl];
+      if (tl === tr || tl === br || tl === bl || tr === br || tr === bl || br === bl) continue;
+      var area = 0, ok = true, sign = 0;
+      for (var k = 0; k < 4; k++) {
+        var A1 = Q[k], B1 = Q[(k + 1) % 4], C1 = Q[(k + 2) % 4];
+        area += A1[0] * B1[1] - B1[0] * A1[1];
+        var cr = (B1[0] - A1[0]) * (C1[1] - B1[1]) - (B1[1] - A1[1]) * (C1[0] - B1[0]);
+        if (!cr || (sign && (cr > 0) !== (sign > 0)) || Math.hypot(B1[0] - A1[0], B1[1] - A1[1]) < minSide) { ok = false; break; }
+        sign = cr;
+      }
+      area = Math.abs(area) / 2 / n;
+      if (!ok || area < 0.2 || area > 0.97) continue;
+      var hit = 0, all = 0;
+      for (k = 0; k < 4; k++) {
+        var E0 = Q[k], E1 = Q[(k + 1) % 4], len = Math.hypot(E1[0] - E0[0], E1[1] - E0[1]), steps = Math.max(8, Math.round(len / 2));
+        for (var sI = 1; sI < steps; sI++) { var f = sI / steps; hit += on(E0[0] + (E1[0] - E0[0]) * f, E0[1] + (E1[1] - E0[1]) * f); all++; }
+      }
+      var support = hit / all, score = support * Math.sqrt(area);
+      if (support >= 0.85 && (!best || score > best.score) && brighterInside(Q)) best = { score: score, q: Q };
+    }
+    return best ? best.q.map(function (q) { return [(q[0] + 0.5) / S, (q[1] + 0.5) / S]; }) : null;
+    // الورقة لازم تكون أفتح من اللي حولها (عشان ما نقص على جدول أو كتابة داخل الورقة نفسها)
+    function brighterInside(Q) {
+      var tl = Q[0], tr = Q[1], br = Q[2], bl = Q[3], ins = [], outs = [], cx = (tl[0] + tr[0] + br[0] + bl[0]) / 4, cy = (tl[1] + tr[1] + br[1] + bl[1]) / 4;
+      function at(px, py) { var xi = Math.round(px), yi = Math.round(py); return xi >= 0 && yi >= 0 && xi < w && yi < h ? L[yi * w + xi] : null; }
+      for (var u = 0.15; u < 0.9; u += 0.1) for (var v = 0.15; v < 0.9; v += 0.1) {
+        var px = (1 - v) * ((1 - u) * tl[0] + u * tr[0]) + v * ((1 - u) * bl[0] + u * br[0]), py = (1 - v) * ((1 - u) * tl[1] + u * tr[1]) + v * ((1 - u) * bl[1] + u * br[1]);
+        var a = at(px, py); if (a !== null) ins.push(a);
+      }
+      var off = 0.04 * Math.min(w, h);
+      for (var k = 0; k < 4; k++) {
+        var A0 = Q[k], B0 = Q[(k + 1) % 4], ex = B0[0] - A0[0], ey = B0[1] - A0[1], len = Math.hypot(ex, ey), nx = -ey / len, ny = ex / len;
+        var mx0 = (A0[0] + B0[0]) / 2, my0 = (A0[1] + B0[1]) / 2;
+        if ((mx0 + nx - cx) * (mx0 + nx - cx) + (my0 + ny - cy) * (my0 + ny - cy) < (mx0 - cx) * (mx0 - cx) + (my0 - cy) * (my0 - cy)) { nx = -nx; ny = -ny; }
+        for (var f = 0.2; f < 0.85; f += 0.1) { var b = at(A0[0] + ex * f + nx * off, A0[1] + ey * f + ny * off); if (b !== null) outs.push(b); }
+      }
+      if (ins.length < 10 || outs.length < 8) return false;
+      var med = function (arr) { arr.sort(function (x1, x2) { return x1 - x2; }); return arr[arr.length >> 1]; };
+      return med(ins) - med(outs) >= 6;
+    }
+  }
   // يعدّل ميلان الورقة: يحوّل الشكل الرباعي لمستطيل
   function warp(img, quad) {
     var tl = quad[0], tr = quad[1], br = quad[2], bl = quad[3], dist = function (a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); };
@@ -799,9 +1062,10 @@
     var den = dx1 * dy2 - dx2 * dy1, g = (dx3 * dy2 - dx2 * dy3) / den, h = (dx1 * dy3 - dx3 * dy1) / den;
     return [x1 - x0 + g * x1, x3 - x0 + h * x3, x0, y1 - y0 + g * y1, y3 - y0 + h * y3, y0, g, h];
   }
-  // يشيل الظل ويبيّض الورقة مع الألوان: يقدّر لون الورق في كل منطقة (أفتح ١٠٪ فيها) ويقسم عليه، بعدين يخلي الأبيض أبيض والكتابة غامقة
-  function enhance(c) {
-    var w = c.width, h = c.height, x = c.getContext('2d'), img = x.getImageData(0, 0, w, h), d = img.data;
+  // يشيل الظل ويبيّض الورقة: يقدّر لون الورق في كل منطقة (أفتح ١٠٪ فيها) ويقسم عليه، بعدين يخلي الأبيض أبيض والكتابة غامقة.
+  // «محسّن» يحافظ على الألوان، و«أبيض وأسود» رمادي بتباين أقوى. وآخر شي توضيح خفيف للكتابة.
+  function enhance(c, look) {
+    var w = c.width, h = c.height, x = c.getContext('2d'), img = x.getImageData(0, 0, w, h), d = img.data, bw = look === 'bw';
     var B = Math.max(24, Math.round(Math.min(w, h) / 14)), gw = Math.ceil(w / B), gh = Math.ceil(h / B), G = gw * gh;
     var bg = [new Float32Array(G), new Float32Array(G), new Float32Array(G)], gx, gy, yy, xx, o, ch;
     for (gy = 0; gy < gh; gy++) for (gx = 0; gx < gw; gx++) {
@@ -819,18 +1083,21 @@
       var gi = gy * gw + gx;
       bg[0][gi] = Math.max(40, sr / m); bg[1][gi] = Math.max(40, sg / m); bg[2][gi] = Math.max(40, sb / m);
     }
-    for (ch = 0; ch < 3; ch++) {  // تنعيم عشان ما تبان مربعات
-      var a = bg[ch], s2 = new Float32Array(G);
-      for (gy = 0; gy < gh; gy++) for (gx = 0; gx < gw; gx++) {
-        var sum = 0, n2 = 0;
-        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
-          var ay = gy + dy, ax = gx + dx;
-          if (ay >= 0 && ay < gh && ax >= 0 && ax < gw) { sum += a[ay * gw + ax]; n2++; }
+    for (ch = 0; ch < 3; ch++) {  // تنعيم مرتين عشان ما تبان مربعات
+      for (var pass = 0; pass < 2; pass++) {
+        var a = bg[ch], s2 = new Float32Array(G);
+        for (gy = 0; gy < gh; gy++) for (gx = 0; gx < gw; gx++) {
+          var sum = 0, n2 = 0;
+          for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+            var ay = gy + dy, ax = gx + dx;
+            if (ay >= 0 && ay < gh && ax >= 0 && ax < gw) { sum += a[ay * gw + ax]; n2++; }
+          }
+          s2[gy * gw + gx] = sum / n2;
         }
-        s2[gy * gw + gx] = sum / n2;
+        bg[ch] = s2;
       }
-      bg[ch] = s2;
     }
+    var lo = bw ? 85 : 60, gain = 255 / ((bw ? 228 : 235) - lo);
     for (var y = 0; y < h; y++) {
       var fy = Math.min(gh - 1, Math.max(0, y / B - 0.5)), y0 = Math.floor(fy), yb = Math.min(gh - 1, y0 + 1), ty = fy - y0;
       for (var X = 0; X < w; X++) {
@@ -838,26 +1105,48 @@
         var w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
         var i00 = y0 * gw + x0, i10 = y0 * gw + xb, i01 = yb * gw + x0, i11 = yb * gw + xb;
         o = (y * w + X) * 4;
-        for (ch = 0; ch < 3; ch++) {
-          var b = bg[ch], paper = b[i00] * w00 + b[i10] * w10 + b[i01] * w01 + b[i11] * w11;
-          var v = (d[o + ch] * 255 / paper - 60) * 1.4571;  // ٦٠..٢٣٥ ← ٠..٢٥٥
-          d[o + ch] = v < 0 ? 0 : v > 255 ? 255 : v;
+        if (bw) {
+          var paperL = 0, inkL = d[o] * 0.299 + d[o + 1] * 0.587 + d[o + 2] * 0.114;
+          for (ch = 0; ch < 3; ch++) { var bb = bg[ch]; paperL += (bb[i00] * w00 + bb[i10] * w10 + bb[i01] * w01 + bb[i11] * w11) * (ch ? (ch === 1 ? 0.587 : 0.114) : 0.299); }
+          var vv = (inkL * 255 / paperL - lo) * gain;
+          vv = vv < 0 ? 0 : vv > 255 ? 255 : vv;
+          d[o] = d[o + 1] = d[o + 2] = vv;
+        } else {
+          for (ch = 0; ch < 3; ch++) {
+            var b2 = bg[ch], paper = b2[i00] * w00 + b2[i10] * w10 + b2[i01] * w01 + b2[i11] * w11;
+            var v = (d[o + ch] * 255 / paper - lo) * gain;  // ٦٠..٢٣٥ ← ٠..٢٥٥
+            d[o + ch] = v < 0 ? 0 : v > 255 ? 255 : v;
+          }
         }
       }
     }
+    sharpen(d, w, h, bw ? 0.55 : 0.4);
     x.putImageData(img, 0, 0);
+  }
+  function sharpen(d, w, h, amt) {  // توضيح خفيف للكتابة (Laplacian)
+    var src = new Uint8ClampedArray(d), row = w * 4;
+    for (var y = 1; y < h - 1; y++) for (var x = 1; x < w - 1; x++) {
+      var o = (y * w + x) * 4;
+      for (var ch = 0; ch < 3; ch++) {
+        var c0 = src[o + ch], v = c0 + amt * (4 * c0 - src[o + ch - 4] - src[o + ch + 4] - src[o + ch - row] - src[o + ch + row]);
+        d[o + ch] = v;  // Uint8ClampedArray يقص لحاله بين ٠ و٢٥٥
+      }
+    }
   }
   function drawPages() {
     var g = $('pages');
     g.textContent = '';
     pages.forEach(function (p, i) {
       var t = el('div', 'tile page');
+      t.setAttribute('role', 'button'); t.tabIndex = 0; t.setAttribute('aria-label', 'عدّلي حواف الصفحة ' + num(i + 1));
       if (p.url) { var im = new Image(); im.alt = 'صفحة ' + num(i + 1); im.src = p.url; t.appendChild(im); }
       t.appendChild(el('div', 'no')); t.lastChild.textContent = num(i + 1);
       var x = el('button', 'x', ICON.x); x.type = 'button'; x.setAttribute('aria-label', 'احذفي الصفحة');
-      x.onclick = function () { URL.revokeObjectURL(p.url); pages.splice(i, 1); drawPages(); };
+      x.onclick = function (e) { e.stopPropagation(); URL.revokeObjectURL(p.url); URL.revokeObjectURL(p.srcUrl); pages.splice(i, 1); drawPages(); };
       var r = el('button', 'rot', ICON.rot); r.type = 'button'; r.setAttribute('aria-label', 'دوّري الصفحة');
-      r.onclick = function () { p.rot += 90; renderPage(p).then(drawPages); };
+      r.onclick = function (e) { e.stopPropagation(); if (scanBusy) return; p.rot += 90; working(true); renderPage(p).catch(function () {}).then(function () { working(false); drawPages(); }); };
+      t.onclick = function () { if (!scanBusy) openCrop(p); };
+      t.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.onclick(); } };
       t.appendChild(x); t.appendChild(r);
       g.appendChild(t);
     });
@@ -865,13 +1154,13 @@
     $('shootText').textContent = pages.length ? 'صوّري الصفحة ' + num(pages.length + 1) : 'صوّري ورقة';
   }
   $('makePdf').onclick = function () {
-    if (!pages.length) return;
+    if (!pages.length || scanBusy) return;
     var name = ($('docName').value.trim().replace(/[\\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ') || 'أوراق').slice(0, 60);
     $('makePdf').disabled = true;
     Promise.all(pages.map(function (p) { return p.blob.arrayBuffer().then(function (ab) { return { bytes: new Uint8Array(ab), w: p.w, h: p.h }; }); }))
       .then(function (jpegs) {
         var file = new File([makePDF(jpegs)], name + '.pdf', { type: 'application/pdf', lastModified: Date.now() });
-        pages.forEach(function (p) { URL.revokeObjectURL(p.url); }); pages = [];
+        pages.forEach(function (p) { URL.revokeObjectURL(p.url); URL.revokeObjectURL(p.srcUrl); }); pages = [];
         pickFor = scanFor;
         history.back();  // نرجع من صفحة التصوير
         addFiles([file]);
@@ -879,6 +1168,84 @@
       }).catch(function () { toast('ما قدرت أسوي الملف'); })
       .then(function () { $('makePdf').disabled = false; });
   };
+
+  // ---------- تعديل حواف الورقة: أربع دوائر تسحبها، ومكبّر يوضح الزاوية تحت إصبعها ----------
+  var cropPage = null, cq = null, handles = Array.prototype.slice.call(document.querySelectorAll('#cropbox .hd'));
+  function wholePage(p) { return [[0, 0], [p.sw, 0], [p.sw, p.sh], [0, p.sh]]; }
+  function openCrop(p) {
+    cropPage = p;
+    cq = (p.quad || wholePage(p)).map(function (q) { return q.slice(); });
+    $('cropImg').onload = layoutCrop;
+    $('cropImg').src = p.srcUrl;
+    go({ view: 'crop' });
+  }
+  function layoutCrop() {
+    var img = $('cropImg'), W = img.clientWidth, H = img.clientHeight;
+    if (!cropPage || !W) return;
+    var k = W / cropPage.sw;
+    handles.forEach(function (hd, i) { hd.style.left = (cq[i][0] * k) + 'px'; hd.style.top = (cq[i][1] * k) + 'px'; });
+    var pts = cq.map(function (q) { return (q[0] * k).toFixed(1) + ' ' + (q[1] * k).toFixed(1); });
+    $('cropSvg').setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    $('cropSvg').innerHTML = '<path fill="rgba(15,23,42,.5)" fill-rule="evenodd" d="M0 0H' + W + 'V' + H + 'H0Z M' + pts.join(' L') + 'Z"/>'
+      + '<path fill="none" stroke="#3B82F6" stroke-width="2.5" stroke-linejoin="round" d="M' + pts.join(' L') + 'Z"/>';
+  }
+  window.addEventListener('resize', function () { if (!$('crop').hidden) layoutCrop(); });
+  function showLoupe(x, y) {
+    var img = $('cropImg'), L = $('loupe'), Z = 2.5, S = 110;
+    L.hidden = false;
+    L.style.backgroundImage = 'url("' + cropPage.srcUrl + '")';
+    L.style.backgroundSize = (img.clientWidth * Z) + 'px ' + (img.clientHeight * Z) + 'px';
+    L.style.backgroundPosition = (S / 2 - x * Z) + 'px ' + (S / 2 - y * Z) + 'px';
+    var top = y - S - 36; if (top < -S / 2) top = y + 36;  // فوق الإصبع، وإذا ما فيه مكان تحت
+    L.style.top = top + 'px';
+    L.style.left = Math.max(-10, Math.min(img.clientWidth - S + 10, x - S / 2)) + 'px';
+  }
+  handles.forEach(function (hd, i) {
+    hd.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      try { hd.setPointerCapture(e.pointerId); } catch (err) {}
+      var img = $('cropImg'), box = img.getBoundingClientRect(), k = img.clientWidth / cropPage.sw;
+      function move(ev) {
+        var x = Math.max(0, Math.min(img.clientWidth, ev.clientX - box.left)), y = Math.max(0, Math.min(img.clientHeight, ev.clientY - box.top));
+        cq[i] = [x / k, y / k];
+        layoutCrop(); showLoupe(x, y);
+      }
+      function up() {
+        hd.removeEventListener('pointermove', move); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up);
+        $('loupe').hidden = true;
+      }
+      hd.addEventListener('pointermove', move); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
+      showLoupe(cq[i][0] * k, cq[i][1] * k);
+    });
+  });
+  function convex(q) {
+    var sign = 0;
+    for (var k = 0; k < 4; k++) {
+      var A = q[k], B = q[(k + 1) % 4], C = q[(k + 2) % 4], cr = (B[0] - A[0]) * (C[1] - B[1]) - (B[1] - A[1]) * (C[0] - B[0]);
+      if (Math.abs(cr) < 1 || (sign && (cr > 0) !== (sign > 0))) return false;
+      sign = cr;
+    }
+    return true;
+  }
+  $('cropFull').onclick = function () { cq = wholePage(cropPage); layoutCrop(); };
+  $('cropAuto').onclick = function () {
+    if (cropPage.auto) { cq = cropPage.auto.map(function (q) { return q.slice(); }); layoutCrop(); return; }
+    toast('ما لقيت حواف الورقة لحالي. اسحبي الدوائر للزوايا.');
+  };
+  $('cropDone').onclick = function () {
+    if (!convex(cq)) { toast('الزوايا متداخلة. رتّبيها على زوايا الورقة.'); return; }
+    var p = cropPage, full = cq.every(function (q, i) { var w0 = wholePage(p)[i]; return Math.abs(q[0] - w0[0]) < 2 && Math.abs(q[1] - w0[1]) < 2; });
+    p.quad = full ? null : cq.map(function (q) { return q.slice(); });
+    $('cropDone').disabled = true;
+    working(true);
+    renderPage(p).catch(function () {}).then(function () {
+      working(false); $('cropDone').disabled = false;
+      cropPage = null;
+      history.back();
+      drawPages();
+    });
+  };
+
   // ملف PDF فيه الصور (صفحة A4 لكل صورة)
   function makePDF(jpegs) {
     var enc = new TextEncoder(), parts = [], offs = [], len = 0;
@@ -1162,7 +1529,7 @@
     else $('saveHint').hidden = false;
   };
   $('shareLink').onclick = function () {
-    var data = { title: current.name, text: 'ملف الإنجاز: ' + current.name, url: current.link };
+    var data = { title: current.name, text: current.name + (OWNER ? ' · عمل: ' + OWNER : ''), url: current.link };
     if (navigator.share) { navigator.share(data).catch(function () {}); return; }
     (navigator.clipboard ? navigator.clipboard.writeText(current.link) : Promise.reject()).then(function () { toast('انسخ الرابط'); }, function () { toast(current.link); });
   };
@@ -1195,6 +1562,11 @@
       px = Math.max(px, 30);
     }
     var lh = Math.round(px * 1.35), textH = ls.length ? ls.length * lh + 40 : 0;
+    var by = OWNER ? 'عمل: ' + OWNER : '', byPx = 30;
+    if (by) {
+      for (; byPx > 20; byPx -= 2) { x.font = font(byPx).replace('bold', '600'); if (x.measureText(by).width <= 640) break; }
+      textH += Math.round(byPx * 1.5) + (ls.length ? 0 : 40);
+    }
     c.width = W; c.height = W + textH;
     x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
     x.fillStyle = '#000';
@@ -1203,6 +1575,11 @@
       x.font = font(px); x.fillStyle = '#111'; x.textAlign = 'center'; x.textBaseline = 'middle';
       try { x.direction = 'rtl'; } catch (e) {}
       ls.forEach(function (l, i) { x.fillText(l, W / 2, W + 4 + lh * i + lh / 2); });  // تحت الهامش الأبيض حول الباركود
+    }
+    if (by) {
+      x.font = font(byPx).replace('bold', '600'); x.fillStyle = '#475569'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      try { x.direction = 'rtl'; } catch (e) {}
+      x.fillText(by, W / 2, W + 4 + lh * ls.length + Math.round(byPx * 0.75));
     }
     return new Promise(function (ok) { c.toBlob(ok, 'image/png'); });
   }

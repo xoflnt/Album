@@ -59,10 +59,24 @@
   @media (min-width: 640px) { .grid { grid-template-columns: repeat(3, 1fr); gap: 8px; } }
   .grid .ph { aspect-ratio: 1 / 1 !important; border-radius: 12px; overflow: hidden; }
   .grid .ph img { width: 100%; height: 100%; object-fit: cover; }
+  /* حفظ الحقوق: اسم صاحبة العمل */
+  .owner { display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 8px; padding: 6px 14px 5px; border-radius: 999px;
+           background: #E8F0FE; color: #1E3A8A; font-size: 16px; font-weight: 700; max-width: 100%; }
+  .owner svg { width: 18px; height: 18px; flex: none; }
+  .wm { position: absolute; left: 8px; bottom: 8px; z-index: 1; max-width: calc(100% - 16px); padding: 3px 9px 2px; border-radius: 999px;
+        background: rgba(15, 23, 42, .55); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden;
+        text-overflow: ellipsis; pointer-events: none; }
+  .frame .wm { top: 8px; bottom: auto; }
+  .item .ph.stamped .wm { display: none; }
+  .rights { text-align: center; color: #5B6476; font-size: 13px; margin: 0; padding: 4px 16px calc(26px + env(safe-area-inset-bottom)); }
+  .lbwm { position: absolute; left: 0; right: 0; bottom: calc(44px + env(safe-area-inset-bottom)); text-align: center; color: rgba(255, 255, 255, .88);
+          font-size: 14px; font-weight: 600; pointer-events: none; }
   /* الوضع الليلي */
   @media (prefers-color-scheme: dark) {
     :root { color-scheme: dark; }
     body { background: #0E1116; color: #E8EAF0; }
+    .owner { background: #1B2A44; color: #BFDBFE; }
+    .rights { color: #9AA3B2; }
     .state .sub, .count { color: #9AA3B2; }
     .spinner, .ph.wait::after { border-color: #2C313A; border-top-color: #3B82F6; }
     .btn, .file a { background: #2F6FED; }
@@ -83,14 +97,17 @@
 </div>
 <header id="head" hidden>
   <h1 id="title"></h1>
+  <p class="owner" id="owner" hidden></p>
   <p class="count" id="count"></p>
 </header>
 <main id="list" hidden></main>
+<footer class="rights" id="rights" hidden></footer>
 <div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="عرض الصورة">
   <img id="lbImg" alt="">
   <button class="close" id="lbClose" type="button" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <button class="prev" id="lbPrev" type="button" aria-label="الصورة السابقة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
   <button class="next" id="lbNext" type="button" aria-label="الصورة التالية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <div class="lbwm" id="lbWm" hidden></div>
   <div class="num" id="lbNum"></div>
 </div>
 <script src="config.js"></script>
@@ -104,6 +121,44 @@
   'use strict';
   var CK = 'https://ckdatabasews.icloud.com/database/1/com.apple.photos.cloud/production/';
   var TOOL = window.ALBUM_TOOL || '';  // رابط أداة قوقل، من config.js
+  var OWNER = String(window.ALBUM_OWNER || '').trim(), DRIVE = false;  // اسم صاحبة المشاريع (بمشاريع درايف بس)
+  // نكتب اسمها داخل الصورة نفسها (زاوية تحت)، فلو أحد حفظ الصورة من الصفحة يطلع اسمها معها. الأصل في درايف يبقى نظيف.
+  function stamp(blob) {
+    var url = URL.createObjectURL(blob);
+    if (!DRIVE || !OWNER) return Promise.resolve({ url: url, stamped: false });
+    return new Promise(function (ok) {
+      var im = new Image();
+      im.onload = function () {
+        try {
+          var w = im.naturalWidth, h = im.naturalHeight, c = document.createElement('canvas'), x = c.getContext('2d');
+          c.width = w; c.height = h;
+          x.drawImage(im, 0, 0);
+          var fs = Math.max(14, Math.round(Math.min(w, h) * 0.034)), text = 'عمل: ' + OWNER;
+          x.font = '600 ' + fs + 'px -apple-system, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", Tahoma, sans-serif';
+          try { x.direction = 'rtl'; } catch (e) {}
+          var pad = Math.round(fs * 0.7), bw = x.measureText(text).width + pad * 2, bh = Math.round(fs * 1.75), bx = w - bw - pad, by = h - bh - pad, r = bh / 2;
+          x.fillStyle = 'rgba(15, 23, 42, .5)';
+          x.beginPath(); x.moveTo(bx + r, by); x.arcTo(bx + bw, by, bx + bw, by + bh, r); x.arcTo(bx + bw, by + bh, bx, by + bh, r);
+          x.arcTo(bx, by + bh, bx, by, r); x.arcTo(bx, by, bx + bw, by, r); x.closePath(); x.fill();
+          x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+          x.fillText(text, bx + bw / 2, by + bh / 2 + 1);
+          c.toBlob(function (b) {
+            c.width = 0;
+            if (!b) { ok({ url: url, stamped: false }); return; }
+            URL.revokeObjectURL(url);
+            ok({ url: URL.createObjectURL(b), stamped: true });
+          }, 'image/jpeg', 0.9);
+        } catch (e) { ok({ url: url, stamped: false }); }
+      };
+      im.onerror = function () { ok({ url: url, stamped: false }); };  // صورة ما تنقرى هنا: يتصرف معها اللي بعد
+      im.src = url;
+    });
+  }
+  function mark(box) {  // اسمها على الصورة أو المقطع
+    if (!DRIVE || !OWNER) return box;
+    var w = document.createElement('span'); w.className = 'wm'; w.textContent = OWNER; box.appendChild(w);
+    return box;
+  }
   var queue = [], active = 0;  // دور تحميل صور درايف
   function $(id) { return document.getElementById(id); }
 
@@ -135,6 +190,8 @@
     if (!im.complete) im.addEventListener('load', function () { if (photos()[lbIndex] === im) $('lbImg').src = im.currentSrc || im.src; }, { once: true });
     $('lbNum').textContent = all.length > 1 ? (lbIndex + 1).toLocaleString('ar-SA') + ' / ' + all.length.toLocaleString('ar-SA') : '';
     $('lbPrev').hidden = $('lbNext').hidden = all.length < 2;
+    $('lbWm').hidden = !(DRIVE && OWNER) || im.getAttribute('data-stamped') === '1';
+    $('lbWm').textContent = 'عمل: ' + OWNER;
   }
   function lbOpen(im) {
     lbShow(photos().indexOf(im));
@@ -330,6 +387,7 @@
 
   // ================= مجلد مشروع في قوقل درايف =================
   function drive(fid) {
+    DRIVE = true;
     var folderLink = 'https://drive.google.com/drive/folders/' + fid;
     setLink(folderLink, 'افتحي المجلد في قوقل درايف');
     $('msg').textContent = 'لحظة، يفتح المشروع…';
@@ -372,6 +430,14 @@
                    n.file && plural(n.file, 'ملف واحد', 'ملفين', 'ملفات', 'ملف')]);
     var when = dateText(created);
     if (when) $('count').textContent += ' · ' + when;
+    if (OWNER) {  // حفظ الحقوق: لو أحد أخذ الباركود، يبان لمن الشغل
+      $('owner').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.6 2.3 3.4-.3.7 3.4 3 1.7-1.4 3.1 1.4 3.1-3 1.7-.7 3.4-3.4-.3L12 22l-2.6-2.3-3.4.3-.7-3.4-3-1.7L3.7 12 2.3 8.9l3-1.7.7-3.4 3.4.3z"/><path d="M8.5 12.2l2.3 2.3 4.7-4.8"/></svg>';
+      $('owner').appendChild(document.createTextNode('عمل: ' + OWNER));
+      $('owner').hidden = false;
+      $('rights').textContent = '© جميع الحقوق محفوظة ل' + OWNER;
+      $('rights').hidden = false;
+      document.title = (title || 'المشروع') + ' · ' + OWNER;
+    }
   }
 
   // الصور تنجاب ٣ ٣ أول ما تقرب من الشاشة
@@ -399,15 +465,18 @@
           if (!d || !d.ok || !d.data) throw new Error('no image');
           var bin = atob(d.data), arr = new Uint8Array(bin.length);
           for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-          img.onload = function () { box.className = 'ph'; box.style.aspectRatio = ''; done(); };
-          img.onerror = function () { swap(); done(); };
-          img.src = URL.createObjectURL(new Blob([arr], { type: d.mime || 'image/jpeg' }));
+          return stamp(new Blob([arr], { type: d.mime || 'image/jpeg' })).then(function (r) {
+            img.onload = function () { box.className = 'ph' + (r.stamped ? ' stamped' : ''); box.style.aspectRatio = ''; done(); };
+            img.onerror = function () { swap(); done(); };
+            if (r.stamped) img.setAttribute('data-stamped', '1');
+            img.src = r.url;
+          });
         }).catch(function () { swap(); done(); });
       });
       pump();
     };
     if (io) io.observe(box); else box.__load();
-    return box;
+    return mark(box);
   }
   function frame(it, title, fallback) {
     var box = document.createElement('div');
@@ -421,7 +490,7 @@
     f.setAttribute('allowfullscreen', '');
     f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
     box.appendChild(f);
-    return box;
+    return mark(box);
   }
   function fileRow(it, num, io) {
     var row = document.createElement('div');
