@@ -2,41 +2,217 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#F7F8FB">
+<link rel="icon" href="data:,">
 <title>ألبوم المشروع</title>
 <style>
-  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-         font-family: -apple-system, "SF Arabic", "Geeza Pro", Tahoma, sans-serif; background: #F7F8FB; color: #14213D; }
-  .box { text-align: center; padding: 32px; }
-  p { font-size: 20px; margin: 0 0 20px; }
-  button { display: none; font: inherit; font-size: 18px; color: #fff; background: #2563EB; border: 0;
-           padding: 12px 22px; border-radius: 14px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F7F8FB; color: #14213D;
+         font-family: -apple-system, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", Tahoma, sans-serif; }
+  [hidden] { display: none !important; }
+  .state { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+           text-align: center; padding: 32px 24px; }
+  .state p { font-size: 20px; line-height: 1.6; margin: 0 0 10px; }
+  .state .sub { font-size: 16px; color: #5B6476; margin-bottom: 22px; }
+  .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #E3E7EF; border-top-color: #2563EB;
+             animation: spin .9s linear infinite; margin-bottom: 18px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .btn { font: inherit; font-size: 18px; color: #fff; background: #2563EB; border: 0; padding: 12px 22px;
+         border-radius: 14px; margin-bottom: 16px; }
+  .link { font-size: 15px; color: #2563EB; }
+  header { text-align: center; padding: calc(28px + env(safe-area-inset-top)) 20px 6px; }
+  h1 { font-size: 28px; line-height: 1.35; margin: 0 0 4px; overflow-wrap: anywhere; }
+  .count { font-size: 16px; color: #5B6476; margin: 0; }
+  main { max-width: 760px; margin: 0 auto; padding: 14px 12px calc(28px + env(safe-area-inset-bottom)); }
+  .item { background: #fff; border-radius: 16px; overflow: hidden; margin: 0 0 14px;
+          box-shadow: 0 1px 3px rgba(20, 33, 61, .08); }
+  .item img, .item video { display: block; width: 100%; height: auto; background: #EEF1F6; }
 </style>
 </head>
 <body>
-<div class="box">
+<div class="state" id="state">
+  <div class="spinner" id="spin" aria-hidden="true"></div>
   <p id="msg">لحظة، يفتح الألبوم…</p>
-  <button id="again" type="button">ما انفتح؟ اضغطي هنا</button>
+  <p class="sub" id="sub" hidden></p>
+  <button class="btn" id="retry" type="button" hidden>حاولي مرة ثانية</button>
+  <a class="link" id="apple" href="#" hidden>أو افتحي الألبوم في موقع iCloud</a>
 </div>
+<header id="head" hidden>
+  <h1 id="title"></h1>
+  <p class="count" id="count"></p>
+</header>
+<main id="list" hidden></main>
 <script>
-  // يقرأ رقم الألبوم من بعد علامة # ويفتح صفحة الألبوم العامة.
-  // اللي بعد # ما يوصل لسيرفر GitHub أبداً، فرقم الألبوم ما ينحفظ عندهم.
-  // التحويل يصير تلقائي بدون ضغطة، فالآيفون يفتح الصفحة في سفاري بدل تطبيق الصور.
-  (function () {
-    var msg = document.getElementById('msg'), again = document.getElementById('again');
-    var m = (location.hash || '').replace(/^#/, '').match(/^([A-Za-z0-9_-]{10,60})(?:[\/?&].*)?$/);
-    if (!m) {
-      msg.textContent = 'الرابط ناقص، امسحي الباركود مرة ثانية.';
-      return;
+// صفحة تعرض صور ألبوم iCloud المشترك مباشرة، بنفس البيانات العامة اللي تستخدمها صفحة الألبوم في iCloud.
+// ما تفتح رابط الألبوم نفسه، لأن الآيفون إذا فتح رابط الألبوم يطلب من اللي يمسح إنه ينضم.
+// رقم الألبوم يجي بعد علامة #، وهذا الجزء ما يوصل لسيرفر GitHub أبداً.
+(function () {
+  'use strict';
+  var CK = 'https://ckdatabasews.icloud.com/database/1/com.apple.photos.cloud/production/';
+  function $(id) { return document.getElementById(id); }
+
+  function show(msg, sub, retry, appleLink) {
+    $('spin').hidden = true;
+    $('msg').textContent = msg;
+    $('sub').textContent = sub || '';
+    $('sub').hidden = !sub;
+    $('retry').hidden = !retry;
+    $('apple').hidden = !appleLink;
+    $('apple').textContent = (retry ? 'أو ' : '') + 'افتحي الألبوم في موقع iCloud';
+  }
+
+  var m = (location.hash || '').replace(/^#/, '').match(/^([A-Za-z0-9_-]{10,60})(?:[\/?&].*)?$/);
+  if (!m) { show('الرابط ناقص، امسحي الباركود مرة ثانية.'); return; }
+  var id = m[1];
+  $('apple').href = 'https://photos.icloud.com/shared/album/' + id;
+  $('retry').onclick = function () { location.reload(); };
+
+  function call(path, body, token) {
+    var url = CK + path + '?remapEnums=true&getCurrentSyncToken=true&sharing_url_key=' + encodeURIComponent(id) +
+              (token ? '&publicAccessAuthToken=' + encodeURIComponent(token) : '');
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 20000) : 0;
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body),
+                        credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl ? ctl.signal : undefined })
+      .then(function (r) {
+        clearTimeout(timer);
+        if (!r.ok) throw new Error('http ' + r.status);
+        return r.json();
+      }, function (e) { clearTimeout(timer); throw e; });
+  }
+
+  function val(fields, key) { var x = fields && fields[key]; return x ? x.value : undefined; }
+
+  // ملف بحجم معيّن (مثل resJPEGMed) من خانات الصورة، مع نوعه ومقاسه
+  function file(fields, name) {
+    var a = val(fields, name + 'Res');
+    if (!a || !a.downloadURL) return null;
+    return { url: a.downloadURL, type: String(val(fields, name + 'FileType') || '').toLowerCase(),
+             w: val(fields, name + 'Width'), h: val(fields, name + 'Height') };
+  }
+  function first(list) {
+    for (var i = 0; i < list.length; i++) { var f = file(list[i][0], list[i][1]); if (f) return f; }
+    return null;
+  }
+  function ext(f, video) {
+    var t = f.type;
+    if (/png/.test(t)) return 'png';
+    if (/heic|heif/.test(t)) return 'heic';
+    if (/gif/.test(t)) return 'gif';
+    if (/quicktime|movie|mov/.test(t)) return 'mov';
+    return video ? 'mp4' : 'jpg';
+  }
+  function link(f, name) { return f.url.split('${f}').join(name); }
+  function size(el, f) { if (f && f.w > 0 && f.h > 0) { el.setAttribute('width', f.w); el.setAttribute('height', f.h); } }
+
+  function plural(n, one, two, few, many) {
+    var d = n.toLocaleString('ar-SA');
+    return n === 1 ? one : n === 2 ? two : n <= 10 ? d + ' ' + few : d + ' ' + many;
+  }
+
+  function render(title, assets, masters) {
+    var list = $('list'), photos = 0, videos = 0;
+    assets.forEach(function (asset) {
+      var a = asset.fields || {};
+      if (val(a, 'trashReason') || val(a, 'isHidden')) return;
+      var ref = val(a, 'masterRef');
+      var mf = (ref && masters[ref.recordName]) || {};
+      var isVideo = /movie|mpeg-4|video|quicktime/i.test(String(val(mf, 'itemType') || ''));
+      var card = document.createElement('div');
+      card.className = 'item';
+      if (isVideo) {
+        var vid = first([[a, 'resVidMed'], [mf, 'resVidMed'], [a, 'resVidSmall'], [mf, 'resVidSmall'],
+                         [a, 'resVidFull'], [mf, 'resVidFull'], [mf, 'resOriginal']]);
+        if (!vid) return;
+        var poster = first([[a, 'resJPEGMed'], [mf, 'resJPEGMed'], [a, 'resJPEGThumb'], [mf, 'resJPEGThumb']]);
+        var v = document.createElement('video');
+        v.controls = true;
+        v.setAttribute('playsinline', '');
+        v.preload = 'metadata';
+        if (poster) v.poster = link(poster, 'poster.' + ext(poster));
+        size(v, vid);
+        var kinds = ext(vid, true) === 'mov' ? [['mp4', 'video/mp4'], ['mov', 'video/quicktime']] : [['mp4', 'video/mp4']];
+        kinds.forEach(function (k) {
+          var s = document.createElement('source');
+          s.src = link(vid, 'video.' + k[0]);
+          s.type = k[1];
+          v.appendChild(s);
+        });
+        card.appendChild(v);
+        videos++;
+      } else {
+        var big = first([[a, 'resJPEGMed'], [a, 'resJPEGFull'], [mf, 'resJPEGMed'], [mf, 'resJPEGFull'],
+                         [mf, 'resOriginal'], [a, 'resJPEGThumb'], [mf, 'resJPEGThumb']]);
+        if (!big) return;
+        var small = first([[a, 'resJPEGThumb'], [mf, 'resJPEGThumb']]);
+        var img = new Image();
+        img.alt = 'صورة ' + (photos + 1).toLocaleString('ar-SA');
+        img.decoding = 'async';
+        if (photos + videos >= 3) img.loading = 'lazy';
+        size(img, big);
+        if (small && small.url !== big.url) {
+          img.onerror = function () {  // مثلاً صورة HEIC في متصفح ما يعرضها: نعرض النسخة الصغيرة بدالها
+            img.onerror = null;
+            img.removeAttribute('width'); img.removeAttribute('height');
+            img.src = link(small, 'photo.' + ext(small));
+          };
+        }
+        img.src = link(big, 'photo.' + ext(big));
+        card.appendChild(img);
+        photos++;
+      }
+      list.appendChild(card);
+    });
+    if (!photos && !videos) { show('الألبوم فاضي حالياً.', 'إذا انضافت له صور، بتطلع هنا.'); return; }
+    document.title = title || 'ألبوم المشروع';
+    $('title').textContent = title || 'ألبوم المشروع';
+    var parts = [];
+    if (photos) parts.push(plural(photos, 'صورة وحدة', 'صورتين', 'صور', 'صورة'));
+    if (videos) parts.push(plural(videos, 'مقطع واحد', 'مقطعين', 'مقاطع', 'مقطع'));
+    $('count').textContent = parts.join(' و');
+    $('state').hidden = true;
+    $('head').hidden = false;
+    list.hidden = false;
+  }
+
+  function gone() { show('هذا الألبوم ما عاد متاح.', 'يمكن انحذف، أو توقفت مشاركته.', false, true); }
+
+  async function main() {
+    var r = await call('public/records/resolve', { shortGUIDs: [{ value: id }] });
+    var res = r && r.results && r.results[0];
+    if (!res || res.serverErrorCode === 'NOT_FOUND') return gone();
+    var pub = res.anonymousPublicAccess;
+    if (!res.zoneID || !pub || !pub.token) return gone();
+    var title = String(val(res.share && res.share.fields, 'cloudkit.title') || '').trim();
+    var masters = {}, assets = [], seen = {}, start = 0;
+    for (var page = 0; page < 50; page++) {
+      var q = await call('shared/records/query', {
+        query: { recordType: 'CPLAssetAndMasterByAddedDate', filterBy: [
+          { fieldName: 'direction', comparator: 'EQUALS', fieldValue: { value: 'ASCENDING', type: 'STRING' } },
+          { fieldName: 'startRank', comparator: 'EQUALS', fieldValue: { value: start, type: 'INT64' } }] },
+        zoneID: res.zoneID, resultsLimit: 200 }, pub.token);
+      var got = 0;
+      ((q && q.records) || []).forEach(function (rec) {
+        if (!rec || rec.deleted) return;
+        if (rec.recordType === 'CPLMaster') masters[rec.recordName] = rec.fields || {};
+        if (rec.recordType === 'CPLAsset') {
+          got++;
+          if (!seen[rec.recordName]) { seen[rec.recordName] = 1; assets.push(rec); }
+        }
+      });
+      if (!got || !q.continuationMarker) break;
+      start += got;
     }
-    // إذا النت بطيء، بعد ٦ ثواني يطلع زر يعيد تحميل هذي الصفحة نفسها، فيرجع التحويل التلقائي.
-    // الزر ما يفتح رابط الألبوم مباشرة، لأن الضغط على رابط الألبوم يفتح تطبيق الصور ويطلب الانضمام.
-    again.onclick = function () { location.reload(); };
-    setTimeout(function () { again.style.display = 'inline-block'; }, 6000);
-    location.replace('https://photos.icloud.com/shared/album/' + m[1]);
-  })();
+    render(title, assets, masters);
+  }
+
+  main().catch(function () {
+    show('ما قدرت أفتح الألبوم الحين.', 'تأكدي إن النت شغال، وحاولي مرة ثانية.', true, true);
+  });
+})();
 </script>
 </body>
 </html>
