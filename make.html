@@ -389,7 +389,7 @@
       var box = $('projects');
       box.textContent = '';
       if (!d.projects.length) { box.innerHTML = '<p class="muted">لسا ما فيه مشاريع.</p>'; return; }
-      d.projects.forEach(function (p) {
+      d.projects.filter(function (p) { return !/^(تجربة الأداة|اختبار الأداة)$/.test(p.name); }).forEach(function (p) {  // مشاريع التجربة ما تطلع
         var row = document.createElement('div'); row.className = 'proj';
         var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = p.name;
         var q = document.createElement('button'); q.className = 'q'; q.type = 'button'; q.textContent = 'الباركود';
