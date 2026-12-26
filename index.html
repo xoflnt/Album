@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>ألبوم المشروع</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+         font-family: -apple-system, "SF Arabic", "Geeza Pro", Tahoma, sans-serif; background: #F7F8FB; color: #14213D; }
+  .box { text-align: center; padding: 32px; }
+  p { font-size: 20px; margin: 0 0 20px; }
+  button { display: none; font: inherit; font-size: 18px; color: #fff; background: #2563EB; border: 0;
+           padding: 12px 22px; border-radius: 14px; }
+</style>
+</head>
+<body>
+<div class="box">
+  <p id="msg">لحظة، يفتح الألبوم…</p>
+  <button id="again" type="button">ما انفتح؟ اضغطي هنا</button>
+</div>
+<script>
+  // يقرأ رقم الألبوم من بعد علامة # ويفتح صفحة الألبوم العامة.
+  // اللي بعد # ما يوصل لسيرفر GitHub أبداً، فرقم الألبوم ما ينحفظ عندهم.
+  // التحويل يصير تلقائي بدون ضغطة، فالآيفون يفتح الصفحة في سفاري بدل تطبيق الصور.
+  (function () {
+    var msg = document.getElementById('msg'), again = document.getElementById('again');
+    var m = (location.hash || '').replace(/^#/, '').match(/^([A-Za-z0-9_-]{10,60})(?:[\/?&].*)?$/);
+    if (!m) {
+      msg.textContent = 'الرابط ناقص، امسحي الباركود مرة ثانية.';
+      return;
+    }
+    // إذا النت بطيء، بعد ٦ ثواني يطلع زر يعيد تحميل هذي الصفحة نفسها، فيرجع التحويل التلقائي.
+    // الزر ما يفتح رابط الألبوم مباشرة، لأن الضغط على رابط الألبوم يفتح تطبيق الصور ويطلب الانضمام.
+    again.onclick = function () { location.reload(); };
+    setTimeout(function () { again.style.display = 'inline-block'; }, 6000);
+    location.replace('https://photos.icloud.com/shared/album/' + m[1]);
+  })();
+</script>
+</body>
+</html>
